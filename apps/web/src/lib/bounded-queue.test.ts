@@ -88,6 +88,17 @@ describe("boundedQueue", () => {
     }
   });
 
+  it("bounds removeJob too, so a hung Redis cannot stall an undo", async () => {
+    vi.useFakeTimers();
+    const inner = fakeQueue(async () => undefined);
+    vi.mocked(inner.removeJob).mockImplementation(() => new Promise<void>(() => undefined));
+    const pending = boundedQueue(inner).removeJob("send", "job-1");
+    const assertion = expect(pending).rejects.toBeInstanceOf(QueueUnavailableError);
+    await vi.advanceTimersByTimeAsync(ENQUEUE_TIMEOUT_MS);
+    await assertion;
+    expect(inner.removeJob).toHaveBeenCalledWith("send", "job-1");
+  });
+
   it("keeps the other queue methods", async () => {
     const inner = fakeQueue(async () => undefined);
     await boundedQueue(inner).removeJob("send", "job-1");
