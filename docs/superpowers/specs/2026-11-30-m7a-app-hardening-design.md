@@ -52,6 +52,7 @@
 - `error=access_denied` (and any provider error parameter) consumes the OAuth state immediately instead of waiting for the hourly purge.
 - A concurrent first connect of the same mailbox (unique-index conflict) returns "already connected" instead of `provider_error`.
 - Revoke failures are logged with the error class only.
+- Exception (plan-time clarification, 2026-11-30): on a unique-index conflict (a concurrent connect of the same mailbox won), the grant is NOT revoked, because Google revokes per user and client and that would invalidate the winning connection's tokens. A failed *reconnect* does revoke, which also invalidates the existing mailbox's grant; the user reconnects once.
 
 ### 3.4 Accessibility of the mailbox settings
 - Disabled connect buttons show visible text explaining why (e.g. provider not configured).
