@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getValidAccessToken } from "./access-token";
 import { completeConnect, startConnect } from "./connect";
 import type { MailboxDeps } from "./deps";
-import { ReauthRequiredError } from "./errors";
+import { MailboxNotReadyError, ReauthRequiredError } from "./errors";
 import { createFakeProvider, type FakeProviderOptions, testEncryptor } from "./testing";
 
 const T0 = new Date("2026-11-16T12:00:00Z");
@@ -171,5 +171,24 @@ describe("getValidAccessToken", () => {
       code: "temporarily_unavailable",
     });
     expect(fake.calls.refresh).toBe(2);
+  });
+
+  it("throws MailboxNotReadyError when the provider is no longer configured", async () => {
+    const { at, mailAccountId } = await connected();
+    const nearExpiry = { ...at(new Date(T0.getTime() + 56 * MIN)), providers: {} };
+    await expect(getValidAccessToken(nearExpiry, mailAccountId)).rejects.toSatisfy(
+      (e: unknown) => e instanceof MailboxNotReadyError && e.reason === "provider_not_configured",
+    );
+  });
+
+  it("throws MailboxNotReadyError when the stored tokens cannot be read", async () => {
+    const { at, mailAccountId } = await connected();
+    await db
+      .update(mailAccounts)
+      .set({ tokensCiphertext: Buffer.from("not-a-ciphertext") })
+      .where(eq(mailAccounts.id, mailAccountId));
+    await expect(getValidAccessToken(at(T0), mailAccountId)).rejects.toSatisfy(
+      (e: unknown) => e instanceof MailboxNotReadyError && e.reason === "tokens_unreadable",
+    );
   });
 });

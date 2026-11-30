@@ -38,6 +38,9 @@ vi.mock("@/lib/queue", () => ({ getQueue: () => ({ enqueue }) }));
 vi.mock("@/lib/crypto", () => ({ getEncryptor: () => encryptor }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@replywise/db", () => dbMocks);
+vi.mock("@/lib/logger", () => ({
+  getLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
+}));
 
 import {
   discardDraftAction,
@@ -84,12 +87,12 @@ beforeEach(() => {
 });
 
 describe("summarizeThreadAction", () => {
-  it("marks the summary failed with a fixed code when enqueue throws, without throwing", async () => {
-    enqueue.mockRejectedValue(new Error("redis down"));
+  it("fails the summary with queue_unavailable when the enqueue fails or times out", async () => {
+    enqueue.mockRejectedValue(new Error("queue_unavailable"));
     await expect(summarizeThreadAction(form({ threadId: THREAD_ID }))).resolves.toEqual({
-      error: null,
+      error: "queue_unavailable",
     });
-    expect(dbMocks.failSummary).toHaveBeenCalledWith({}, THREAD_ID, "internal");
+    expect(dbMocks.failSummary).toHaveBeenCalledWith({}, THREAD_ID, "queue_unavailable");
   });
 
   it("enqueues nothing while a fresh request exists", async () => {
@@ -124,12 +127,12 @@ describe("summarizeThreadAction", () => {
 });
 
 describe("generateDraftAction", () => {
-  it("marks the draft failed with a fixed code when enqueue throws, without throwing", async () => {
-    enqueue.mockRejectedValue(new Error("redis down"));
+  it("fails the new draft with queue_unavailable when the enqueue fails or times out", async () => {
+    enqueue.mockRejectedValue(new Error("queue_unavailable"));
     await expect(generateDraftAction(form({ threadId: THREAD_ID }))).resolves.toEqual({
-      error: null,
+      error: "queue_unavailable",
     });
-    expect(dbMocks.failDraft).toHaveBeenCalledWith({}, DRAFT_ID, "internal");
+    expect(dbMocks.failDraft).toHaveBeenCalledWith({}, DRAFT_ID, "queue_unavailable");
   });
 
   it("does not regenerate while a send of this thread is scheduled or sending", async () => {
@@ -173,7 +176,7 @@ describe("saveDraftToGmailAction", () => {
   it("fails the save with a fixed code when enqueue throws, without throwing", async () => {
     enqueue.mockRejectedValue(new Error("redis down"));
     await expect(saveDraftToGmailAction(form(fields))).resolves.toBeUndefined();
-    expect(dbMocks.failDraftSave).toHaveBeenCalledWith({}, DRAFT_ID, "internal");
+    expect(dbMocks.failDraftSave).toHaveBeenCalledWith({}, DRAFT_ID, "queue_unavailable");
   });
 
   it("enqueues nothing while another save is in flight", async () => {

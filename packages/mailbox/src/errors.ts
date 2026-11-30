@@ -34,3 +34,17 @@ export class MailAccountNotFoundError extends Error {
     this.name = "MailAccountNotFoundError";
   }
 }
+
+/**
+ * A mailbox without usable tokens outside the connect flow (spec M7a §4): its provider is no
+ * longer configured on this server, or its stored tokens cannot be decrypted or parsed.
+ */
+export class MailboxNotReadyError extends Error {
+  constructor(
+    readonly mailAccountId: string,
+    readonly reason: "provider_not_configured" | "tokens_unreadable",
+  ) {
+    super(`Mailbox ${mailAccountId} has no usable tokens (${reason})`);
+    this.name = "MailboxNotReadyError";
+  }
+}

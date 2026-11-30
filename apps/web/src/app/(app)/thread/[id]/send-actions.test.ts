@@ -35,6 +35,9 @@ vi.mock("@replywise/db", () => dbMocks);
 vi.mock("@replywise/queue", () => ({
   sendJobId: (draftId: string, sendAt: Date) => `send_${draftId}_${sendAt.getTime()}`,
 }));
+vi.mock("@/lib/logger", () => ({
+  getLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
+}));
 
 import { editFailedSendAction, scheduleSendAction, undoSendAction } from "./send-actions";
 
@@ -180,7 +183,7 @@ describe("scheduleSendAction", () => {
     enqueue.mockRejectedValue(new Error("redis down"));
     await expect(scheduleSendAction({ draftId: DRAFT_ID, expectedBody: STORED })).resolves.toEqual({
       ok: false,
-      error: "internal",
+      error: "queue_unavailable",
     });
     expect(dbMocks.undoSend).toHaveBeenCalledWith({}, "user-1", DRAFT_ID, NOW);
   });

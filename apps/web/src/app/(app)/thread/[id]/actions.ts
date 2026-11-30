@@ -26,6 +26,8 @@ import { getEncryptor } from "@/lib/crypto";
 import { getDb } from "@/lib/db";
 import { normalizeBody } from "@/lib/draft-body";
 import { AI_ACTION_IDLE, type AiActionState } from "@/lib/draft-messages";
+import { errorFields } from "@/lib/log-fields";
+import { getLogger } from "@/lib/logger";
 import { getQueue } from "@/lib/queue";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -64,8 +66,12 @@ export async function summarizeThreadAction(formData: FormData): Promise<AiActio
         { threadId },
         { jobId: `summarize_${threadId}_${now.getTime()}` },
       );
-    } catch {
-      await failSummary(getDb(), threadId, "internal");
+    } catch (error) {
+      // Nothing may stay pending without a job (spec M7a §4); the failed row shows the copy.
+      getLogger().warn({ threadId, error: errorFields(error) }, "summary not enqueued");
+      await failSummary(getDb(), threadId, "queue_unavailable");
+      revalidatePath(`/thread/${threadId}`);
+      return { error: "queue_unavailable" };
     }
   }
   revalidatePath(`/thread/${threadId}`);
@@ -107,8 +113,11 @@ export async function generateDraftAction(formData: FormData): Promise<AiActionS
   }
   try {
     await getQueue().enqueue("draft.generate", { draftId }, { jobId: `draft_${draftId}` });
-  } catch {
-    await failDraft(getDb(), draftId, "internal");
+  } catch (error) {
+    getLogger().warn({ threadId, draftId, error: errorFields(error) }, "draft not enqueued");
+    await failDraft(getDb(), draftId, "queue_unavailable");
+    revalidatePath(`/thread/${threadId}`);
+    return { error: "queue_unavailable" };
   }
   revalidatePath(`/thread/${threadId}`);
   return AI_ACTION_IDLE;
@@ -169,8 +178,9 @@ export async function saveDraftToGmailAction(formData: FormData): Promise<void> 
         { draftId },
         { jobId: `save_${draftId}_${now.getTime()}` },
       );
-    } catch {
-      await failDraftSave(getDb(), draftId, "internal");
+    } catch (error) {
+      getLogger().warn({ threadId, draftId, error: errorFields(error) }, "draft save not enqueued");
+      await failDraftSave(getDb(), draftId, "queue_unavailable");
     }
   }
   revalidatePath(`/thread/${threadId}`);

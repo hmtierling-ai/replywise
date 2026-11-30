@@ -7,6 +7,7 @@ export const GENERATION_ERRORS: Record<string, string> = {
   gmail_reauth: "Gmail needs to be reconnected (Settings → Mailboxes).",
   gmail_unavailable: "Gmail is busy or unreachable. Try again in a moment.",
   no_recipient: "There is no message from someone else to reply to.",
+  queue_unavailable: "Background service unavailable — try again.",
   internal: "Something went wrong. Try again.",
 };
 
@@ -29,6 +30,7 @@ export type SendActionErrorCode =
   | "send_rate_limited"
   | "too_late"
   | "send_still_scheduled"
+  | "queue_unavailable"
   | "internal";
 
 export const SEND_ACTION_ERRORS: Record<SendActionErrorCode, string> = {
@@ -38,6 +40,7 @@ export const SEND_ACTION_ERRORS: Record<SendActionErrorCode, string> = {
   too_late: "Too late to undo: the reply is already being sent.",
   send_still_scheduled:
     "Something went wrong and the reply may still be sent. Reload the page to undo it.",
+  queue_unavailable: "Background service unavailable — try again. Nothing was sent.",
   internal: "Something went wrong. Nothing was sent. Try again.",
 };
 
@@ -46,7 +49,8 @@ export function sendActionError(code: SendActionErrorCode): string {
 }
 
 /** Result of the Summarize and Generate actions (spec M7a §2). */
-export type AiActionErrorCode = "ai_rate_limited";
+/** queue_unavailable also fails the pending row, which renders its copy; forms show only ai_rate_limited. */
+export type AiActionErrorCode = "ai_rate_limited" | "queue_unavailable";
 
 export interface AiActionState {
   error: AiActionErrorCode | null;

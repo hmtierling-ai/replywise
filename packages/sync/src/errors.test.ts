@@ -1,4 +1,5 @@
 import { ProviderHttpError } from "@replywise/mail";
+import { MailboxNotReadyError } from "@replywise/mailbox";
 import { describe, expect, it } from "vitest";
 import { describeSyncError, SyncDeadlineError } from "./errors";
 
@@ -18,6 +19,12 @@ describe("describeSyncError", () => {
   it("keeps the generic status text for other provider errors", () => {
     expect(describeSyncError(new ProviderHttpError(403, "/x"))).toBe(
       "Gmail API request failed (403)",
+    );
+  });
+
+  it("tells the user to reconnect a mailbox without usable tokens", () => {
+    expect(describeSyncError(new MailboxNotReadyError("m1", "tokens_unreadable"))).toBe(
+      "Mailbox access can't be used; reconnect this mailbox",
     );
   });
 });

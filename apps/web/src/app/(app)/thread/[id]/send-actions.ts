@@ -20,6 +20,8 @@ import { getEncryptor } from "@/lib/crypto";
 import { getDb } from "@/lib/db";
 import { normalizeBody } from "@/lib/draft-body";
 import type { SendActionErrorCode } from "@/lib/draft-messages";
+import { errorFields } from "@/lib/log-fields";
+import { getLogger } from "@/lib/logger";
 import { requestContext } from "@/lib/mailbox";
 import { getQueue } from "@/lib/queue";
 
@@ -91,7 +93,8 @@ export async function scheduleSendAction(input: {
       { draftId },
       { jobId: sendJobId(draftId, sendAt), delayMs: SEND_DELAY_MS },
     );
-  } catch {
+  } catch (error) {
+    getLogger().warn({ draftId, error: errorFields(error) }, "send not enqueued");
     // Without a job only the stuck-send scan would start it; give the draft back instead.
     try {
       await undoSend(db, user.id, draftId, now);
@@ -99,7 +102,7 @@ export async function scheduleSendAction(input: {
       // The row stays scheduled and recovery may still send it: the user must reload to undo.
       return fail("send_still_scheduled");
     }
-    return fail("internal");
+    return fail("queue_unavailable");
   }
   await audit(user.id, "draft.send_scheduled", {
     draftId,
