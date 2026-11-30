@@ -117,6 +117,11 @@ test("sign-in, inbox, thread and mailbox settings render and work under a per-re
   expect(violations).toEqual([]);
 });
 
+test("dotted paths go through the proxy and carry the nonce CSP", async ({ request }) => {
+  const response = await request.get("/foo.php", { maxRedirects: 0 });
+  expect(response.headers()["content-security-policy"]).toMatch(/'nonce-[A-Za-z0-9+/]+={0,2}'/);
+});
+
 test("API responses carry a CSP that allows nothing", async ({ request }) => {
   const response = await request.get("/api/auth/get-session");
   expect(response.headers()["content-security-policy"]).toContain("default-src 'none'");

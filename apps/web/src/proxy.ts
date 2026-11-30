@@ -32,6 +32,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except API routes, Next internals and static files.
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\.[\\w]+$).*)"],
+  // Everything except API routes, Next's static files and the favicon (the Next CSP guide's
+  // matcher). Dotted paths such as /foo.php still get the CSP and the route guard.
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
 };

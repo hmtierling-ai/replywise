@@ -5,6 +5,8 @@ import { AiStatusBanner } from "@/components/inbox/ai-status-banner";
 import { SearchBox } from "@/components/inbox/search-box";
 import { ThreadList, ThreadListSkeleton } from "@/components/inbox/thread-list";
 
+// The root layout sets `instant = false` and reads headers(), so these params only produce
+// empty shells: every category page still renders per request (nonce CSP, spec M7a §3.1).
 export function generateStaticParams() {
   return INBOX_CATEGORIES.map((category) => ({ category: CATEGORY_META[category].slug }));
 }
