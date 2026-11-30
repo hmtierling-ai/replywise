@@ -1,17 +1,34 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 import { routeDecision } from "@/lib/route-guard";
+import { contentSecurityPolicy, createNonce } from "@/lib/security-headers";
 
 export function proxy(request: NextRequest) {
+  const nonce = createNonce();
+  const csp = contentSecurityPolicy(nonce, process.env.NODE_ENV === "production");
+  // Next.js reads the nonce from the request's CSP header and puts it on its own scripts;
+  // x-nonce is for our components (the theme script). See the Next.js CSP guide.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+
   const decision = routeDecision(request.nextUrl.pathname, getSessionCookie(request) !== null);
+  let response: NextResponse;
   switch (decision.type) {
     case "redirect":
-      return NextResponse.redirect(new URL(decision.to, request.url));
+      response = NextResponse.redirect(new URL(decision.to, request.url));
+      break;
     case "notFound":
-      return NextResponse.rewrite(new URL("/not-found-page", request.url), { status: 404 });
+      response = NextResponse.rewrite(new URL("/not-found-page", request.url), {
+        status: 404,
+        request: { headers: requestHeaders },
+      });
+      break;
     default:
-      return NextResponse.next();
+      response = NextResponse.next({ request: { headers: requestHeaders } });
   }
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
 }
 
 export const config = {
