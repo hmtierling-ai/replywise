@@ -5,7 +5,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@replywise/queue", () => ({ createProducerConnection: () => ({}) }));
 vi.mock("./env", () => ({ getEnv: () => ({ REDIS_URL: "redis://x" }) }));
 
-import { getLimiterStore, READY_TIMEOUT_MS, ready } from "./redis-limiter";
+import { COMPARE_AND_DELETE, getLimiterStore, READY_TIMEOUT_MS, ready } from "./redis-limiter";
 
 class FakeRedis extends EventEmitter {
   status = "connecting";
@@ -78,5 +78,33 @@ describe("getLimiterStore increment", () => {
       ]).increment("k", 1_000),
     ).rejects.toThrow();
     await expect(storeWith(null).increment("k", 1_000)).rejects.toThrow();
+  });
+});
+
+describe("getLimiterStore lock", () => {
+  afterEach(() => {
+    delete (globalThis as { replywiseLimiterRedis?: unknown }).replywiseLimiterRedis;
+  });
+
+  it("stores the owner token with NX and a TTL", async () => {
+    const set = vi.fn(async () => "OK");
+    (globalThis as { replywiseLimiterRedis?: unknown }).replywiseLimiterRedis = {
+      status: "ready",
+      set,
+    };
+    await expect(getLimiterStore().setIfAbsent("lock", "tok", 30_000)).resolves.toBe(true);
+    expect(set).toHaveBeenCalledWith("lock", "tok", "PX", 30_000, "NX");
+  });
+
+  it("releases with an atomic compare-and-delete on the owner token", async () => {
+    const evalScript = vi.fn(async () => 1);
+    (globalThis as { replywiseLimiterRedis?: unknown }).replywiseLimiterRedis = {
+      status: "ready",
+      eval: evalScript,
+    };
+    await expect(getLimiterStore().removeIfEquals("lock", "tok")).resolves.toBe(true);
+    expect(evalScript).toHaveBeenCalledWith(COMPARE_AND_DELETE, 1, "lock", "tok");
+    evalScript.mockResolvedValueOnce(0);
+    await expect(getLimiterStore().removeIfEquals("lock", "tok")).resolves.toBe(false);
   });
 });

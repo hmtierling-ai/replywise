@@ -71,16 +71,17 @@ export async function scheduleSendAction(input: {
   }
   if (stored !== normalizeBody(input.expectedBody)) return fail("draft_changed");
   const now = new Date();
-  if ((await countRecentSends(db, user.id, now)) >= SEND_RATE_LIMIT) {
-    return fail("send_rate_limited");
-  }
   const sendAt = new Date(now.getTime() + SEND_DELAY_MS);
   // Only the ciphertext checked above may be scheduled: a save from another tab in between
-  // changes it, and the conditional update then does not apply.
+  // changes it, and the conditional update then does not apply. The hourly limit is part of the
+  // same update, so two tabs confirming at once cannot exceed it (spec M7a §5).
   if (!(await scheduleSend(db, user.id, draftId, draft.bodyCiphertext, sendAt, now))) {
     const current = await getDraftForUser(db, user.id, draftId);
     if (current && !current.bodyCiphertext.equals(draft.bodyCiphertext)) {
       return fail("draft_changed");
+    }
+    if ((await countRecentSends(db, user.id, now)) >= SEND_RATE_LIMIT) {
+      return fail("send_rate_limited");
     }
     return fail("not_sendable");
   }

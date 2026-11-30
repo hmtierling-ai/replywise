@@ -8,6 +8,10 @@ const globalForLimiter = globalThis as unknown as { replywiseLimiterRedis?: Redi
 
 export const READY_TIMEOUT_MS = 5_000;
 
+/** Deletes KEYS[1] only while it holds ARGV[1] (the lock owner's token). */
+export const COMPARE_AND_DELETE =
+  'if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) else return 0 end';
+
 interface ReadyTarget {
   status: string;
   once(event: "ready", listener: () => void): unknown;
@@ -46,9 +50,9 @@ export function getLimiterStore(): LimiterStore {
   globalForLimiter.replywiseLimiterRedis ??= createProducerConnection(getEnv().REDIS_URL);
   const redis = globalForLimiter.replywiseLimiterRedis;
   return {
-    async setIfAbsent(key, ttlMs) {
+    async setIfAbsent(key, value, ttlMs) {
       await ready(redis);
-      return (await redis.set(key, "1", "PX", ttlMs, "NX")) === "OK";
+      return (await redis.set(key, value, "PX", ttlMs, "NX")) === "OK";
     },
     async increment(key, ttlMs) {
       await ready(redis);
@@ -60,9 +64,9 @@ export function getLimiterStore(): LimiterStore {
       if (!Number.isFinite(n)) throw new Error("redis limiter increment failed");
       return n;
     },
-    async remove(key) {
+    async removeIfEquals(key, value) {
       await ready(redis);
-      await redis.del(key);
+      return Number(await redis.eval(COMPARE_AND_DELETE, 1, key, value)) === 1;
     },
   };
 }

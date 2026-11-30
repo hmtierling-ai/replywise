@@ -125,13 +125,15 @@ describe("scheduleSendAction", () => {
     expect(dbMocks.scheduleSend).not.toHaveBeenCalled();
   });
 
-  it("refuses at 20 sends in the last hour", async () => {
+  it("answers send_rate_limited when the update was refused at 20 sends in the last hour", async () => {
+    dbMocks.scheduleSend.mockResolvedValue(false);
     dbMocks.countRecentSends.mockResolvedValue(20);
     await expect(scheduleSendAction({ draftId: DRAFT_ID, expectedBody: STORED })).resolves.toEqual({
       ok: false,
       error: "send_rate_limited",
     });
-    expect(dbMocks.scheduleSend).not.toHaveBeenCalled();
+    expect(dbMocks.scheduleSend).toHaveBeenCalledTimes(1);
+    expect(enqueue).not.toHaveBeenCalled();
   });
 
   it("enqueues nothing when the draft cannot be scheduled", async () => {
