@@ -1,7 +1,9 @@
 import { AiKeyInvalidError, AiRateLimitedError, AiRefusalError } from "@replywise/ai";
 import { createFakeAiProvider } from "@replywise/ai/testing";
+import { AI_HOURLY_LIMITS } from "@replywise/core";
 import { aad, createEncryptor, LocalKeyProvider } from "@replywise/crypto";
 import {
+  aiUsageEvents,
   getAiCredentialSummary,
   getThreadInsight,
   listThreadsPendingClassification,
@@ -204,6 +206,44 @@ describe("enqueueClassificationsHandler", () => {
     await scan({}, ctx);
     expect(ids).toHaveLength(2);
     expect(ids[1]).not.toBe(ids[0]);
+  });
+
+  it("skips users at the hourly classify limit and keeps other users going", async () => {
+    const { db } = handle;
+    const { alice } = await seed();
+    const bob = await insertUser(db, { name: "Bob" });
+    const bobBox = await insertMailAccount(db, bob.id, { emailAddress: "bob@gmail.com" });
+    const bobThread = await insertThread(db, bobBox.id, {
+      providerLabels: ["INBOX"],
+      lastMessageAt: new Date(Date.now() - HOUR_MS),
+    });
+    await insertMessage(db, bobThread.id, bobBox.id, { sentAt: new Date(Date.now() - HOUR_MS) });
+    await saveAiCredential(db, {
+      userId: bob.id,
+      keyCiphertext: Buffer.from("ct"),
+      keyHint: "bbbb",
+      status: "valid",
+      lastValidatedAt: new Date(),
+    });
+    await db.insert(aiUsageEvents).values(
+      Array.from({ length: AI_HOURLY_LIMITS.classify }, () => ({
+        userId: alice.id,
+        mailAccountId: null,
+        task: "classify" as const,
+        aiProvider: "anthropic" as const,
+        model: "claude-opus-5-5",
+        inputTokens: 1,
+        outputTokens: 1,
+      })),
+    );
+    const threadIds: string[] = [];
+    const queue = {
+      async enqueue(_name: string, payload: { threadId: string }) {
+        threadIds.push(payload.threadId);
+      },
+    } as unknown as JobQueue;
+    await enqueueClassificationsHandler({ db, queue, logger })({}, ctx);
+    expect(threadIds).toEqual([bobThread.id]);
   });
 });
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  AI_HOURLY_LIMITS,
+  AI_LIMIT_WINDOW_MS,
   CLASSIFICATION_MODELS,
   estimateCostUsd,
   isClassificationModel,
@@ -29,5 +31,12 @@ describe("classification models", () => {
     expect(estimateCostUsd("claude-opus-5-5", usage)).toBeCloseTo(4 + 2, 6);
     expect(estimateCostUsd("claude-haiku-5-5", usage)).toBeCloseTo(0.1 + 0.05, 6);
     expect(estimateCostUsd("unknown-model", usage)).toBeNull();
+  });
+});
+
+describe("AI limits", () => {
+  it("allows 30 summaries, 30 drafts and 300 classifications per user per rolling hour", () => {
+    expect(AI_HOURLY_LIMITS).toEqual({ summarize: 30, draft: 30, classify: 300 });
+    expect(AI_LIMIT_WINDOW_MS).toBe(60 * 60 * 1000);
   });
 });

@@ -1,7 +1,8 @@
 import { type AiProvider, CLASSIFY_PROMPT_VERSION } from "@replywise/ai";
-import { deriveCategory } from "@replywise/core";
+import { AI_HOURLY_LIMITS, deriveCategory } from "@replywise/core";
 import { aad } from "@replywise/crypto";
 import {
+  countAiRequests,
   createPendingDraft,
   failDraft,
   getAutoDraftSetting,
@@ -133,6 +134,11 @@ async function autoDraft(
   if (!queue) return;
   if (!(await getAutoDraftSetting(deps.db, mailAccountId))) return;
   if (await hasDraftForMessage(deps.db, threadId, messageId)) return;
+  // Over the hourly draft limit (spec M7a §2): skip silently, no failed row. The insight is kept.
+  if ((await countAiRequests(deps.db, userId, "draft", new Date())) >= AI_HOURLY_LIMITS.draft) {
+    deps.logger.info({ threadId }, "auto-draft skipped (hourly limit)");
+    return;
+  }
   const prefs = await getWritingPreferences(deps.db, userId);
   const draftId = await createPendingDraft(deps.db, {
     threadId,

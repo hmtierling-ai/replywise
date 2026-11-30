@@ -66,3 +66,16 @@ export function estimateCostUsd(
     1_000_000
   );
 }
+
+/** Rolling window of the per-user AI limits (spec M7a §2). */
+export const AI_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+
+/**
+ * AI calls per user per rolling hour, by task: recorded usage plus requests still in flight.
+ * Summarize and draft count user clicks (draft also counts auto-draft); classify is the scan.
+ */
+export const AI_HOURLY_LIMITS: Readonly<Record<AiTask, number>> = {
+  summarize: 30,
+  draft: 30,
+  classify: 300,
+};
