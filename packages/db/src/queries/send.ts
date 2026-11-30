@@ -164,14 +164,15 @@ export async function clearSendAttempted(db: DbExecutor, draftId: string): Promi
 
 /**
  * Worker-only. Keeps the Gmail draft id so a retry updates that draft instead of adding one.
- * A no-op once the send was attempted: the draft being sent must never be repointed.
+ * Refused (false) once the send was attempted or the row left `sending`: the draft being sent
+ * must never be repointed, and the caller then owns a Gmail draft no row points to.
  */
 export async function recordSendDraftId(
   db: DbExecutor,
   draftId: string,
   providerDraftId: string,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const rows = await db
     .update(replyDrafts)
     .set({ providerDraftId })
     .where(
@@ -180,7 +181,9 @@ export async function recordSendDraftId(
         eq(replyDrafts.status, "sending"),
         isNull(replyDrafts.error),
       ),
-    );
+    )
+    .returning({ id: replyDrafts.id });
+  return rows.length > 0;
 }
 
 /** Worker-only. sending → sent. */

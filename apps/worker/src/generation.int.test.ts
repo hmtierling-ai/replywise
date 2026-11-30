@@ -164,6 +164,7 @@ function fakeGmailDrafts(
         if (options.error) throw options.error;
         return options.updateResult === undefined ? { draftId: id } : options.updateResult;
       },
+      async deleteDraft() {},
     };
   };
   return { factory, calls };

@@ -108,6 +108,7 @@ async function seed(options: { providerDraftId?: string } = {}) {
 
 function fakeDrafts(errors: Error[] = []) {
   const calls = { create: 0, update: [] as string[] };
+  const deleted: string[] = [];
   const factory: GmailDraftsFactory = () => ({
     async createDraft() {
       calls.create += 1;
@@ -121,8 +122,11 @@ function fakeDrafts(errors: Error[] = []) {
       if (error) throw error;
       return { draftId: id };
     },
+    async deleteDraft(id) {
+      deleted.push(id);
+    },
   });
-  return { factory, calls };
+  return { factory, calls, deleted };
 }
 
 function fakeSender(results: Array<Error | string> = []) {
@@ -180,6 +184,7 @@ describe("sendDraftHandler", () => {
 
     expect(drafts.calls.create).toBe(1);
     expect(sender.calls).toEqual(["r-1"]);
+    expect(drafts.deleted).toEqual([]);
     const row = await getDraftForWorker(handle.db, s.draftId);
     expect(row).toMatchObject({
       status: "sent",
@@ -283,25 +288,27 @@ describe("sendDraftHandler", () => {
     expect(sender.calls).toHaveLength(1);
   });
 
-  it("maps a timeout to send_unconfirmed and a 4xx to send_rejected", async () => {
-    const timedOut = await seed();
-    await expect(
-      handler(fakeDrafts(), fakeSender([new ProviderHttpError(0, "/x")]))(
-        { draftId: timedOut.draftId },
-        first,
-      ),
-    ).rejects.toBeInstanceOf(UnrecoverableError);
-    expect((await getDraftForWorker(handle.db, timedOut.draftId))?.error).toBe("send_unconfirmed");
-
-    await resetTestDb(handle.db);
-    const rejected = await seed();
-    await expect(
-      handler(fakeDrafts(), fakeSender([new ProviderHttpError(400, "/x")]))(
-        { draftId: rejected.draftId },
-        first,
-      ),
-    ).rejects.toBeInstanceOf(UnrecoverableError);
-    expect((await getDraftForWorker(handle.db, rejected.draftId))?.error).toBe("send_rejected");
+  it("maps only 400, 401, 403 and 404 to send_rejected; timeouts and other 4xx are unconfirmed", async () => {
+    const cases = [
+      [0, "send_unconfirmed"],
+      [400, "send_rejected"],
+      [401, "send_rejected"],
+      [403, "send_rejected"],
+      [404, "send_rejected"],
+      [408, "send_unconfirmed"],
+      [409, "send_unconfirmed"],
+    ] as const;
+    for (const [status, code] of cases) {
+      await resetTestDb(handle.db);
+      const s = await seed();
+      await expect(
+        handler(fakeDrafts(), fakeSender([new ProviderHttpError(status, "/x")]))(
+          { draftId: s.draftId },
+          first,
+        ),
+      ).rejects.toBeInstanceOf(UnrecoverableError);
+      expect((await getDraftForWorker(handle.db, s.draftId))?.error, `HTTP ${status}`).toBe(code);
+    }
   });
 
   it("fails without sending when the Gmail draft cannot be written", async () => {
@@ -349,10 +356,16 @@ describe("sendDraftHandler", () => {
       async updateDraft() {
         throw new Error("unexpected");
       },
+      async deleteDraft() {
+        throw new Error("unexpected");
+      },
     });
     const sender = fakeSender();
     await expect(
-      handler({ factory, calls: { create: 0, update: [] } }, sender)({ draftId: s.draftId }, first),
+      handler({ factory, calls: { create: 0, update: [] }, deleted: [] }, sender)(
+        { draftId: s.draftId },
+        first,
+      ),
     ).rejects.toBeInstanceOf(UnrecoverableError);
     expect(await getDraftForWorker(handle.db, s.draftId)).toMatchObject({
       status: "sending",
@@ -361,6 +374,67 @@ describe("sendDraftHandler", () => {
     });
     expect(sender.calls).toEqual([]);
     expect(await auditActions()).toEqual([]);
+  });
+
+  it("deletes the new Gmail draft of a run that lost the send to another run", async () => {
+    const s = await seed();
+    const deleted: string[] = [];
+    // This run creates a new Gmail draft; meanwhile another run marks the attempt.
+    const factory: GmailDraftsFactory = () => ({
+      async createDraft() {
+        await handle.db
+          .update(replyDrafts)
+          .set({ error: SEND_ATTEMPTED })
+          .where(eq(replyDrafts.id, s.draftId));
+        return { draftId: "r-orphan" };
+      },
+      async updateDraft() {
+        throw new Error("unexpected");
+      },
+      async deleteDraft(id) {
+        deleted.push(id);
+      },
+    });
+    const sender = fakeSender();
+    await handler({ factory, calls: { create: 0, update: [] }, deleted }, sender)(
+      { draftId: s.draftId },
+      first,
+    );
+    expect(deleted).toEqual(["r-orphan"]);
+    expect(sender.calls).toEqual([]);
+    expect(await getDraftForWorker(handle.db, s.draftId)).toMatchObject({
+      status: "sending",
+      error: SEND_ATTEMPTED,
+      providerDraftId: null,
+    });
+    expect(await auditActions()).toEqual([]);
+  });
+
+  it("still stops quietly when the orphan Gmail draft cannot be deleted", async () => {
+    const s = await seed();
+    const factory: GmailDraftsFactory = () => ({
+      async createDraft() {
+        await handle.db
+          .update(replyDrafts)
+          .set({ error: SEND_ATTEMPTED })
+          .where(eq(replyDrafts.id, s.draftId));
+        return { draftId: "r-orphan" };
+      },
+      async updateDraft() {
+        throw new Error("unexpected");
+      },
+      async deleteDraft() {
+        throw new ProviderHttpError(500, "/gmail/v1/users/me/drafts/r-orphan");
+      },
+    });
+    const sender = fakeSender();
+    await expect(
+      handler({ factory, calls: { create: 0, update: [] }, deleted: [] }, sender)(
+        { draftId: s.draftId },
+        first,
+      ),
+    ).resolves.toBeUndefined();
+    expect(sender.calls).toEqual([]);
   });
 
   it("records a confirmed send even when the row was failed while the call ran", async () => {

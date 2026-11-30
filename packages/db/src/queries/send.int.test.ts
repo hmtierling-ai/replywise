@@ -200,7 +200,7 @@ describe("writes that must not touch an attempted send", () => {
       providerDraftId: "r-1",
     });
     expect(await failSendBeforeAttempt(db, id, "gmail_unavailable")).toBe(false);
-    await recordSendDraftId(db, id, "r-2");
+    expect(await recordSendDraftId(db, id, "r-2")).toBe(false);
     expect(await getDraftForUser(db, alice.id, id)).toMatchObject({
       status: "sending",
       error: SEND_ATTEMPTED,
@@ -208,7 +208,7 @@ describe("writes that must not touch an attempted send", () => {
     });
 
     const fresh = await draft(alice.id, thread.id, { status: "sending" });
-    await recordSendDraftId(db, fresh, "r-3");
+    expect(await recordSendDraftId(db, fresh, "r-3")).toBe(true);
     expect(await failSendBeforeAttempt(db, fresh, "gmail_reauth")).toBe(true);
     expect(await getDraftForUser(db, alice.id, fresh)).toMatchObject({
       status: "send_failed",
