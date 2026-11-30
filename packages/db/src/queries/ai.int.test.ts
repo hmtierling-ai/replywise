@@ -521,6 +521,7 @@ describe("listThreadsPendingClassification and the hourly limit", () => {
     const bobBox = await insertMailAccount(db, bob.id);
     await validKey(alice.id);
     await validKey(bob.id);
+    // Scan limit 3 stands in for the production limit of 200.
     // Alice has more pending threads than the scan limit, all newer than Bob's.
     for (let i = 0; i < 5; i++) {
       await inboxThread(aliceBox.id, new Date(now.getTime() - (i + 1) * 60_000));

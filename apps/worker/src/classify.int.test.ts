@@ -245,6 +245,58 @@ describe("enqueueClassificationsHandler", () => {
     await enqueueClassificationsHandler({ db, queue, logger })({}, ctx);
     expect(threadIds).toEqual([bobThread.id]);
   });
+
+  it("trims a user close to the classify limit to the remaining budget", async () => {
+    const { db } = handle;
+    const { alice, account: aliceBox } = await seed(); // one pending thread
+    for (let i = 0; i < 2; i++) {
+      const t = await insertThread(db, aliceBox.id, {
+        providerLabels: ["INBOX"],
+        lastMessageAt: new Date(Date.now() - (i + 2) * HOUR_MS),
+      });
+      await insertMessage(db, t.id, aliceBox.id, {
+        sentAt: new Date(Date.now() - (i + 2) * HOUR_MS),
+      });
+    }
+    const bob = await insertUser(db, { name: "Bob" });
+    const bobBox = await insertMailAccount(db, bob.id, { emailAddress: "bob@gmail.com" });
+    const bobThread = await insertThread(db, bobBox.id, {
+      providerLabels: ["INBOX"],
+      lastMessageAt: new Date(Date.now() - 10 * HOUR_MS),
+    });
+    await insertMessage(db, bobThread.id, bobBox.id, {
+      sentAt: new Date(Date.now() - 10 * HOUR_MS),
+    });
+    await saveAiCredential(db, {
+      userId: bob.id,
+      keyCiphertext: Buffer.from("ct"),
+      keyHint: "bbbb",
+      status: "valid",
+      lastValidatedAt: new Date(),
+    });
+    await db.insert(aiUsageEvents).values(
+      Array.from({ length: AI_HOURLY_LIMITS.classify - 1 }, () => ({
+        userId: alice.id,
+        mailAccountId: null,
+        task: "classify" as const,
+        aiProvider: "anthropic" as const,
+        model: "claude-opus-5-5",
+        inputTokens: 1,
+        outputTokens: 1,
+      })),
+    );
+    const threadIds: string[] = [];
+    const queue = {
+      async enqueue(_name: string, payload: { threadId: string }) {
+        threadIds.push(payload.threadId);
+      },
+    } as unknown as JobQueue;
+    await enqueueClassificationsHandler({ db, queue, logger })({}, ctx);
+    const aliceThreads = threadIds.filter((id) => id !== bobThread.id);
+    expect(aliceThreads).toHaveLength(1); // 300 - 299
+    expect(threadIds).toContain(bobThread.id);
+    expect(threadIds).toHaveLength(2);
+  });
 });
 
 describe("classifyThreadHandler errors and guards", () => {
