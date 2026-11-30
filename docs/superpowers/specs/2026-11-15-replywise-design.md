@@ -227,7 +227,9 @@ Each milestone gets its own implementation plan and ends in working, tested soft
 | **M4 AI classification** | AI key settings, `@replywise/ai` + Anthropic adapter, `thread.classify`, intelligent inbox tabs with reasons, usage tracking. |
 | **M5 Summaries & drafts** | Summary, reply generation with tones, editor, regenerate, save/update provider drafts, auto-draft toggle, send-guard CI test. |
 | **M6 Send, Sent, filter, search** | Confirmed reply sending with 10 s undo (Gmail), Sent sync + Sent view, hide Gmail Promotions/Social/Updates as "Other" (not auto-classified), local search + "search all of Gmail" with import. Spec: `docs/superpowers/specs/2026-11-25-m6-send-sent-filter-search-design.md`. |
-| **M7 Hardening & launch** | KMS key provider, nonce-based CSP, per-user rate limits, error tracking with scrubbing, e2e suite across flows, Google verification/CASA + Microsoft publisher verification prep, privacy policy. |
+| **M7a App hardening** | Per-user AI limits, nonce-based CSP, trusted client-IP header, OAuth callback fixes, bounded enqueue, pino logging in web, M6 follow-ups, e2e on a separate test database. Spec: `docs/superpowers/specs/2026-11-30-m7a-app-hardening-design.md`. |
+| **M7b Production (Railway)** | Railway deployment of the web and worker images with managed Postgres/Redis, KMS or sealed-variable KEK, error tracking with scrubbing, production redirect URIs. |
+| **M7c Public launch** | Privacy policy, Google verification/CASA and Microsoft publisher verification prep. |
 | Post-MVP | Push sync, billing (Stripe), more AI providers, teams. |
 
 ## 11. Folder structure
