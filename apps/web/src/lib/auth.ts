@@ -7,6 +7,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "./db";
 import { getEnv } from "./env";
+import { betterAuthIpHeaders } from "./request-context";
 
 function createAuth() {
   const env = getEnv();
@@ -32,7 +33,11 @@ function createAuth() {
     socialProviders: google,
     session: { expiresIn: 60 * 60 * 24 * 14, updateAge: 60 * 60 * 24 },
     rateLimit: { enabled: true, window: 60, max: 30 },
-    advanced: { useSecureCookies: env.NODE_ENV === "production" },
+    advanced: {
+      useSecureCookies: env.NODE_ENV === "production",
+      // Rate limiting keys on the proxy-set header only, never on x-forwarded-for (spec M7a §3.2).
+      ipAddress: { ipAddressHeaders: betterAuthIpHeaders(env.CLIENT_IP_HEADER) },
+    },
     plugins: [nextCookies()],
   });
 }
