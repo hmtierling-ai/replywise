@@ -34,6 +34,13 @@ export function flashFromSearchParams(
   params: Record<string, string | string[] | undefined>,
 ): Flash | null {
   const error = first(params.error);
+  if (error === "already_connected") {
+    return {
+      tone: "info",
+      message:
+        "This mailbox was already connected by another sign-in that finished first. It is ready to use.",
+    };
+  }
   if (error) {
     return {
       tone: "error",

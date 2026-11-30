@@ -5,9 +5,13 @@ export type ConnectFailure =
   | "provider_mismatch"
   | "access_denied"
   | "missing_scopes"
+  | "already_connected"
   | "provider_error";
 
 export class ConnectError extends Error {
+  /** Error class of a failed best-effort revoke of the fresh grant, for logging only. */
+  revokeError: string | null = null;
+
   constructor(
     readonly reason: ConnectFailure,
     detail?: string,

@@ -5,6 +5,7 @@ import {
   type MailOAuthProvider,
   OAuthError,
   type OAuthTokens,
+  ProviderHttpError,
 } from "@replywise/mail";
 
 export const FAKE_REQUIRED_SCOPES = ["scope.read", "scope.compose"];
@@ -18,6 +19,12 @@ export interface FakeProviderOptions {
   supportsRevocation?: boolean;
   /** Artificial latency for refresh(), to exercise the row lock. */
   refreshDelayMs?: number;
+  /** getProfile() fails with a 500 after a successful code exchange. */
+  profileError?: boolean;
+  /** revoke() throws. */
+  revokeError?: boolean;
+  /** Awaited at the start of getProfile(), to line up concurrent connects. */
+  beforeProfile?: () => Promise<void>;
 }
 
 export function createFakeProvider(
@@ -66,8 +73,11 @@ export function createFakeProvider(
     },
     async revoke() {
       calls.revoke += 1;
+      if (options.revokeError) throw new Error("revoke failed");
     },
     async getProfile() {
+      if (options.beforeProfile) await options.beforeProfile();
+      if (options.profileError) throw new ProviderHttpError(500, "/profile");
       return { email: options.email ?? "person@example.com", displayName: "Person" };
     },
   };

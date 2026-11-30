@@ -2,6 +2,14 @@ import { describe, expect, it } from "vitest";
 import { flashFromSearchParams } from "./mailbox-messages";
 
 describe("flashFromSearchParams", () => {
+  it("tells the user a mailbox connected twice at once is ready", () => {
+    expect(flashFromSearchParams({ error: "already_connected" })).toEqual({
+      tone: "info",
+      message:
+        "This mailbox was already connected by another sign-in that finished first. It is ready to use.",
+    });
+  });
+
   it("returns nothing without a known flag", () => {
     expect(flashFromSearchParams({})).toBeNull();
     expect(flashFromSearchParams({ connected: "yahoo" })).toBeNull();

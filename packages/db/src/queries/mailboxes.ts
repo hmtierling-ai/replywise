@@ -75,6 +75,19 @@ export async function consumeOAuthState(
   return row ?? null;
 }
 
+/** Deletes one user's OAuth state when the provider ended the flow with an error. */
+export async function deleteOAuthState(
+  db: DbExecutor,
+  stateHash: string,
+  userId: string,
+): Promise<boolean> {
+  const rows = await db
+    .delete(mailOAuthStates)
+    .where(and(eq(mailOAuthStates.stateHash, stateHash), eq(mailOAuthStates.userId, userId)))
+    .returning({ stateHash: mailOAuthStates.stateHash });
+  return rows.length > 0;
+}
+
 export async function purgeExpiredOAuthStates(
   db: DbExecutor,
   now: Date = new Date(),

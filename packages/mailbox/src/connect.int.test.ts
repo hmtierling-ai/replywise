@@ -2,9 +2,9 @@ import { aad } from "@replywise/crypto";
 import { auditLogs, type Db, mailAccounts, mailOAuthStates } from "@replywise/db";
 import { insertUser, resetTestDb, setupTestDb } from "@replywise/db/testing";
 import { codeChallengeS256 } from "@replywise/mail";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { completeConnect, MAILBOXES_PATH, startConnect } from "./connect";
+import { abandonConnect, completeConnect, MAILBOXES_PATH, startConnect } from "./connect";
 import type { MailboxDeps } from "./deps";
 import { ConnectError } from "./errors";
 import { createFakeProvider, testEncryptor } from "./testing";
@@ -18,6 +18,8 @@ let close: () => Promise<void>;
 
 beforeAll(async () => {
   ({ db, close } = await setupTestDb());
+  // Leftover from an aborted run would make every connect fail.
+  await db.execute(sql`alter table mail_accounts drop constraint if exists m7a_fail`);
 });
 afterAll(async () => close());
 beforeEach(async () => resetTestDb(db));
@@ -237,5 +239,119 @@ describe("completeConnect", () => {
     expect(tokens.accessToken).toBe("access-2");
     const actions = (await db.select().from(auditLogs)).map((a) => a.action).sort();
     expect(actions).toEqual(["mailbox.connected", "mailbox.reconnected"]);
+  });
+});
+
+describe("completeConnect failure paths (spec M7a §3.3)", () => {
+  const input = (userId: string, state: string) => ({
+    userId,
+    provider: "gmail" as const,
+    code: "c",
+    state,
+    redirectUri: REDIRECT,
+  });
+
+  it("revokes the fresh grant when the profile cannot be read", async () => {
+    const user = await insertUser(db);
+    const fake = createFakeProvider("gmail", { profileError: true });
+    const d = deps(fake);
+    await expect(completeConnect(d, input(user.id, await begin(d, user.id)))).rejects.toSatisfy(
+      reason("provider_error"),
+    );
+    expect(fake.calls.revoke).toBe(1);
+    expect(await db.select().from(mailAccounts)).toHaveLength(0);
+  });
+
+  it("reports a failed revoke by error class only", async () => {
+    const user = await insertUser(db);
+    const fake = createFakeProvider("gmail", { profileError: true, revokeError: true });
+    const d = deps(fake);
+    const error = await completeConnect(d, input(user.id, await begin(d, user.id))).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(ConnectError);
+    expect((error as ConnectError).revokeError).toBe("Error");
+  });
+
+  it("revokes the fresh grant when the mailbox cannot be stored", async () => {
+    const user = await insertUser(db);
+    const fake = createFakeProvider("gmail");
+    const d = deps(fake);
+    const state = await begin(d, user.id);
+    await db.execute(
+      sql`alter table mail_accounts add constraint m7a_fail check (false) not valid`,
+    );
+    try {
+      await expect(completeConnect(d, input(user.id, state))).rejects.toSatisfy(
+        reason("provider_error"),
+      );
+    } finally {
+      await db.execute(sql`alter table mail_accounts drop constraint if exists m7a_fail`);
+    }
+    expect(fake.calls.revoke).toBe(1);
+  });
+
+  it("answers already_connected to the loser of two concurrent first connects, without revoking", async () => {
+    const user = await insertUser(db);
+    let arrived = 0;
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const fake = createFakeProvider("gmail", {
+      email: "me@gmail.com",
+      beforeProfile: async () => {
+        arrived += 1;
+        if (arrived === 2) open();
+        await gate;
+      },
+    });
+    const base = deps(fake);
+    // Token encryption runs inside the transaction, after the existing-row lookup: hold both
+    // there so neither commits before the other has looked (otherwise the second one finds the
+    // first one's row and reconnects, and the race is down to timing).
+    let armed = false;
+    let inTransaction = 0;
+    let bothLooked: () => void = () => undefined;
+    const looked = new Promise<void>((resolve) => {
+      bothLooked = resolve;
+    });
+    const d: MailboxDeps = {
+      ...base,
+      encryptor: {
+        ...base.encryptor,
+        async encrypt(plaintext, aadValue) {
+          if (armed) {
+            inTransaction += 1;
+            if (inTransaction === 2) bothLooked();
+            await looked;
+          }
+          return base.encryptor.encrypt(plaintext, aadValue);
+        },
+      },
+    };
+    const s1 = await begin(d, user.id);
+    const s2 = await begin(d, user.id);
+    armed = true;
+    const results = await Promise.allSettled([
+      completeConnect(d, input(user.id, s1)),
+      completeConnect(d, input(user.id, s2)),
+    ]);
+    const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(reason("already_connected")(rejected[0]?.reason)).toBe(true);
+    expect(await db.select().from(mailAccounts)).toHaveLength(1);
+    expect(fake.calls.revoke).toBe(0);
+  });
+});
+
+describe("abandonConnect", () => {
+  it("consumes the user's state at once", async () => {
+    const user = await insertUser(db);
+    const d = deps();
+    const state = await begin(d, user.id);
+    await abandonConnect(d, { userId: user.id, state });
+    expect(await db.select().from(mailOAuthStates)).toEqual([]);
   });
 });

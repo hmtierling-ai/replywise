@@ -106,3 +106,36 @@ test("a user can see a reconnect prompt and disconnect a mailbox that needs reau
     await close();
   }
 });
+
+async function countOAuthStates(email: string): Promise<number> {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error("DATABASE_URL must be set for e2e");
+  const { db, close } = createDb(databaseUrl, { max: 1 });
+  try {
+    const user = await db.query.users.findFirst({ where: (u, { eq }) => eq(u.email, email) });
+    if (!user) throw new Error("signed-up user not found in the database");
+    const rows = await db.query.mailOAuthStates.findMany({
+      where: (s, { eq }) => eq(s.userId, user.id),
+    });
+    return rows.length;
+  } finally {
+    await close();
+  }
+}
+
+test("declining consent consumes the OAuth state at once", async ({ page }) => {
+  const email = await signUp(page);
+  let state = "";
+  await page.route("https://accounts.google.com/**", async (route) => {
+    state = new URL(route.request().url()).searchParams.get("state") ?? "";
+    await route.fulfill({ status: 200, contentType: "text/html", body: "<h1>Google (stub)</h1>" });
+  });
+  await page.goto("/settings/mailboxes");
+  await page.getByRole("button", { name: "Connect Gmail" }).click();
+  await expect(page.getByRole("heading", { name: "Google (stub)" })).toBeVisible();
+  expect(await countOAuthStates(email)).toBe(1);
+
+  await page.goto(`/api/oauth/gmail/callback?error=access_denied&state=${state}`);
+  await expect(page.getByRole("alert").filter({ hasText: "You declined access" })).toBeVisible();
+  expect(await countOAuthStates(email)).toBe(0);
+});
