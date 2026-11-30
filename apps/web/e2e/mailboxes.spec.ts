@@ -8,6 +8,8 @@ test("the inbox points new users to the mailboxes page", async ({ page }) => {
   await expect(page).toHaveURL(/\/settings\/mailboxes$/);
   await expect(page.getByRole("heading", { name: "Mailboxes" })).toBeVisible();
   await expect(page.getByText("No mailboxes connected yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect Outlook" })).toBeDisabled();
+  await expect(page.getByText("Outlook isn't set up on this server yet")).toBeVisible();
 });
 
 test("connecting Gmail redirects to Google with PKCE and minimal scopes", async ({ page }) => {
@@ -87,6 +89,12 @@ test("a user can see a reconnect prompt and disconnect a mailbox that needs reau
     await expect(page.getByText(mailboxEmail)).toBeVisible();
     await expect(page.getByText("Reconnect needed")).toBeVisible();
     await expect(page.getByRole("button", { name: "Reconnect" })).toBeVisible();
+    await expect(
+      page.getByText("Gmail stopped accepting Replywise's access", { exact: false }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reconnect" })).toHaveAccessibleDescription(
+      /Click Reconnect and sign in again/,
+    );
 
     await page.getByRole("button", { name: `Disconnect ${mailboxEmail}` }).click();
     const dialog = page.getByRole("alertdialog");

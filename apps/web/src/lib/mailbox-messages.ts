@@ -71,3 +71,17 @@ export function flashFromSearchParams(
   }
   return null;
 }
+
+/** Visible reason for a disabled connect button (spec M7a §3.4). */
+export function notConfiguredText(provider: MailProviderId): string {
+  return `${PROVIDER_LABEL[provider]} isn't set up on this server yet (its OAuth client ID and secret are missing).`;
+}
+
+/** What happened to a needs_reauth mailbox and what to do about it (spec M7a §3.4). */
+export function reauthExplanation(provider: MailProviderId, configured: boolean): string {
+  const label = PROVIDER_LABEL[provider];
+  const what = `${label} stopped accepting Replywise's access (it was revoked or expired), so this mailbox is not syncing.`;
+  return configured
+    ? `${what} Click Reconnect and sign in again to resume.`
+    : `${what} Reconnecting needs ${label} to be set up on this server first.`;
+}
