@@ -2,6 +2,7 @@ import type { InboxCategory } from "@replywise/core";
 import { aad, createEncryptor, LocalKeyProvider } from "@replywise/crypto";
 import {
   aiCredentials,
+  aiUsageEvents,
   createDb,
   mailAccounts,
   messages,
@@ -77,6 +78,11 @@ export async function withSeed<T>(
       },
     ) => Promise<string>;
     gmailMailbox: (userEmail: string) => Promise<string>;
+    usage: (
+      userEmail: string,
+      task: "classify" | "summarize" | "draft",
+      count: number,
+    ) => Promise<void>;
   }) => Promise<T>,
 ): Promise<T> {
   const url = process.env.DATABASE_URL;
@@ -171,6 +177,21 @@ export async function withSeed<T>(
           });
         }
         return thread.id;
+      },
+      async usage(userEmail, task, count) {
+        const [user] = await db.select().from(users).where(eq(users.email, userEmail));
+        if (!user) throw new Error(`no user ${userEmail}`);
+        await db.insert(aiUsageEvents).values(
+          Array.from({ length: count }, () => ({
+            userId: user.id,
+            mailAccountId: null,
+            task,
+            aiProvider: "anthropic" as const,
+            model: "claude-opus-5-5",
+            inputTokens: 1,
+            outputTokens: 1,
+          })),
+        );
       },
       async gmailMailbox(userEmail) {
         const [user] = await db.select().from(users).where(eq(users.email, userEmail));

@@ -12,6 +12,7 @@ const { enqueue, encryptor, dbMocks } = vi.hoisted(() => {
     decryptString: vi.fn(async () => "stored body"),
   };
   const dbMocks = {
+    countAiRequests: vi.fn(),
     createPendingDraft: vi.fn(),
     discardDraft: vi.fn(),
     failDraft: vi.fn(),
@@ -65,6 +66,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   enqueue.mockResolvedValue(undefined);
   encryptor.decryptString.mockResolvedValue("stored body");
+  dbMocks.countAiRequests.mockResolvedValue(0);
   dbMocks.threadBelongsToUser.mockResolvedValue(true);
   dbMocks.getAiCredentialSummary.mockResolvedValue({ status: "valid" });
   dbMocks.requestSummary.mockResolvedValue(true);
@@ -84,7 +86,9 @@ beforeEach(() => {
 describe("summarizeThreadAction", () => {
   it("marks the summary failed with a fixed code when enqueue throws, without throwing", async () => {
     enqueue.mockRejectedValue(new Error("redis down"));
-    await expect(summarizeThreadAction(form({ threadId: THREAD_ID }))).resolves.toBeUndefined();
+    await expect(summarizeThreadAction(form({ threadId: THREAD_ID }))).resolves.toEqual({
+      error: null,
+    });
     expect(dbMocks.failSummary).toHaveBeenCalledWith({}, THREAD_ID, "internal");
   });
 
@@ -94,12 +98,37 @@ describe("summarizeThreadAction", () => {
     expect(enqueue).not.toHaveBeenCalled();
     expect(dbMocks.failSummary).not.toHaveBeenCalled();
   });
+
+  it("refuses at the hourly limit without writing or enqueueing anything", async () => {
+    dbMocks.countAiRequests.mockResolvedValue(30);
+    await expect(summarizeThreadAction(form({ threadId: THREAD_ID }))).resolves.toEqual({
+      error: "ai_rate_limited",
+    });
+    expect(dbMocks.countAiRequests).toHaveBeenCalledWith(
+      {},
+      "user-1",
+      "summarize",
+      expect.any(Date),
+    );
+    expect(dbMocks.requestSummary).not.toHaveBeenCalled();
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it("summarizes below the limit", async () => {
+    dbMocks.countAiRequests.mockResolvedValue(29);
+    await expect(summarizeThreadAction(form({ threadId: THREAD_ID }))).resolves.toEqual({
+      error: null,
+    });
+    expect(enqueue).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("generateDraftAction", () => {
   it("marks the draft failed with a fixed code when enqueue throws, without throwing", async () => {
     enqueue.mockRejectedValue(new Error("redis down"));
-    await expect(generateDraftAction(form({ threadId: THREAD_ID }))).resolves.toBeUndefined();
+    await expect(generateDraftAction(form({ threadId: THREAD_ID }))).resolves.toEqual({
+      error: null,
+    });
     expect(dbMocks.failDraft).toHaveBeenCalledWith({}, DRAFT_ID, "internal");
   });
 
@@ -125,6 +154,16 @@ describe("generateDraftAction", () => {
       expect.objectContaining({ forMessageId: MESSAGE_ID, userId: "user-1" }),
     );
     expect(enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses at the hourly limit without creating a draft or enqueueing", async () => {
+    dbMocks.countAiRequests.mockResolvedValue(30);
+    await expect(generateDraftAction(form({ threadId: THREAD_ID }))).resolves.toEqual({
+      error: "ai_rate_limited",
+    });
+    expect(dbMocks.countAiRequests).toHaveBeenCalledWith({}, "user-1", "draft", expect.any(Date));
+    expect(dbMocks.createPendingDraft).not.toHaveBeenCalled();
+    expect(enqueue).not.toHaveBeenCalled();
   });
 });
 

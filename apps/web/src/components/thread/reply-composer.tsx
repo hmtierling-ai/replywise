@@ -1,13 +1,13 @@
-import { REPLY_TONE_META, REPLY_TONES, type ReplyTone } from "@replywise/core";
+import type { ReplyTone } from "@replywise/core";
 import Link from "next/link";
 import {
   discardDraftAction,
-  generateDraftAction,
   saveDraftEditAction,
   saveDraftToGmailAction,
 } from "@/app/(app)/thread/[id]/actions";
 import { editFailedSendAction } from "@/app/(app)/thread/[id]/send-actions";
 import { LocalTime } from "@/components/local-time";
+import { GenerateForm } from "@/components/thread/generate-form";
 import { SendControls } from "@/components/thread/send-controls";
 import { SendCountdown } from "@/components/thread/send-countdown";
 import { Button } from "@/components/ui/button";
@@ -45,55 +45,6 @@ export interface DraftView {
   sendPreview: { to: string; subject: string } | null;
   /** send_failed with a code that proves nothing was sent: a new confirm is allowed. */
   canResend: boolean;
-}
-
-function GenerateForm({
-  threadId,
-  defaultTone,
-  regenerate,
-}: {
-  threadId: string;
-  defaultTone: ReplyTone;
-  regenerate: boolean;
-}) {
-  return (
-    <form action={generateDraftAction} className="flex flex-col gap-2">
-      <input type="hidden" name="threadId" value={threadId} />
-      <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="reply-tone" className="text-sm text-muted-foreground">
-          Tone
-        </label>
-        <select
-          id="reply-tone"
-          name="tone"
-          defaultValue={defaultTone}
-          className="h-8 rounded-lg border border-border bg-background px-2 text-sm"
-        >
-          {REPLY_TONES.map((tone) => (
-            <option key={tone} value={tone}>
-              {REPLY_TONE_META[tone].label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <label htmlFor="reply-instructions" className="sr-only">
-        Instructions (optional)
-      </label>
-      <textarea
-        id="reply-instructions"
-        name="instructions"
-        maxLength={2000}
-        rows={2}
-        placeholder="Instructions (optional), e.g. suggest Thursday afternoon"
-        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-      />
-      <div>
-        <Button type="submit" size="sm">
-          {regenerate ? "Regenerate" : "Generate reply"}
-        </Button>
-      </div>
-    </form>
-  );
 }
 
 function DiscardForm({ draftId, threadId }: { draftId: string; threadId: string }) {

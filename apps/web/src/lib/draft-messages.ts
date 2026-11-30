@@ -44,3 +44,14 @@ export const SEND_ACTION_ERRORS: Record<SendActionErrorCode, string> = {
 export function sendActionError(code: SendActionErrorCode): string {
   return SEND_ACTION_ERRORS[code];
 }
+
+/** Result of the Summarize and Generate actions (spec M7a §2). */
+export type AiActionErrorCode = "ai_rate_limited";
+
+export interface AiActionState {
+  error: AiActionErrorCode | null;
+}
+
+export const AI_ACTION_IDLE: AiActionState = { error: null };
+
+export const AI_RATE_LIMITED_MESSAGE = "Hourly limit for this action reached — try again later";
