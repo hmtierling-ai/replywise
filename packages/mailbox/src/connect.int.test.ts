@@ -20,6 +20,7 @@ beforeAll(async () => {
   ({ db, close } = await setupTestDb());
   // Leftover from an aborted run would make every connect fail.
   await db.execute(sql`alter table mail_accounts drop constraint if exists m7a_fail`);
+  await db.execute(sql`drop index if exists m7a_one_per_user`);
 });
 afterAll(async () => close());
 beforeEach(async () => resetTestDb(db));
@@ -289,6 +290,26 @@ describe("completeConnect failure paths (spec M7a §3.3)", () => {
       await db.execute(sql`alter table mail_accounts drop constraint if exists m7a_fail`);
     }
     expect(fake.calls.revoke).toBe(1);
+  });
+
+  it("revokes on a unique violation of any other constraint", async () => {
+    const user = await insertUser(db);
+    const first = deps(createFakeProvider("gmail", { email: "first@gmail.com" }));
+    await completeConnect(first, input(user.id, await begin(first, user.id)));
+    const fake = createFakeProvider("gmail", { email: "second@gmail.com" });
+    const d = deps(fake);
+    const state = await begin(d, user.id);
+    // A second mailbox of the same user now violates m7a_one_per_user, not the mailbox index.
+    await db.execute(sql`create unique index m7a_one_per_user on mail_accounts (user_id)`);
+    try {
+      await expect(completeConnect(d, input(user.id, state))).rejects.toSatisfy(
+        reason("provider_error"),
+      );
+    } finally {
+      await db.execute(sql`drop index if exists m7a_one_per_user`);
+    }
+    expect(fake.calls.revoke).toBe(1);
+    expect(await db.select().from(mailAccounts)).toHaveLength(1);
   });
 
   it("answers already_connected to the loser of two concurrent first connects, without revoking", async () => {

@@ -53,10 +53,20 @@ function failedAfterGrant(
   return failure;
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  const codeOf = (value: unknown) =>
-    value && typeof value === "object" ? (value as { code?: unknown }).code : undefined;
-  return codeOf(error) === "23505" || (error instanceof Error && codeOf(error.cause) === "23505");
+const MAILBOX_UNIQUE_INDEX = "mail_accounts_user_provider_email_uq";
+
+/**
+ * A 23505 on the mailbox unique index only (a concurrent first connect won the insert). postgres.js
+ * sets code and constraint_name on its error; Drizzle wraps it as `cause`. Any other unique
+ * violation is an ordinary failure and revokes.
+ */
+export function isMailboxUniqueViolation(error: unknown): boolean {
+  const matches = (value: unknown) => {
+    if (!value || typeof value !== "object") return false;
+    const { code, constraint_name } = value as { code?: unknown; constraint_name?: unknown };
+    return code === "23505" && constraint_name === MAILBOX_UNIQUE_INDEX;
+  };
+  return matches(error) || (error instanceof Error && matches(error.cause));
 }
 
 /**
@@ -160,7 +170,7 @@ export async function completeConnect(
   try {
     return await storeMailbox(deps, input, grant, profile);
   } catch (error) {
-    if (isUniqueViolation(error)) {
+    if (isMailboxUniqueViolation(error)) {
       // A concurrent first connect of this mailbox won the insert. Google revocation is per
       // user+client, so revoking this grant would also revoke the winner's tokens: keep it.
       throw new ConnectError("already_connected");
