@@ -21,16 +21,12 @@ pnpm dev               # web on http://localhost:3000 + worker
 ```bash
 pnpm lint && pnpm typecheck && pnpm test   # no infrastructure needed
 pnpm test:int                              # needs docker compose up
-pnpm --filter @replywise/web e2e --workers=1   # needs docker compose up
+pnpm --filter @replywise/web e2e --workers=1   # needs docker compose up; uses replywise_test + Redis db 1
 ```
 
-e2e never touches the dev data: Playwright derives its URLs from `.env` and runs the app against
-the `replywise_test` database (created and migrated before the server starts) and Redis index 1.
-It always starts its own server, so port 3000 must be free. `pnpm test:int` uses the same
-`replywise_test` database and truncates it, so **never run `test:int` and e2e at the same time**.
+`pnpm test:int` and e2e both use the `replywise_test` database: run them one after the other, never at the same time. The e2e global setup creates and migrates `replywise_test` itself, and Playwright always starts its own production server (a server already on :3000 is never reused).
 
-Users left in the dev database by older e2e runs (emails ending in `@example.com`) can be removed
-with `pnpm --filter @replywise/db cleanup:e2e`. It only counts by default; add `--apply` to delete.
+Old e2e accounts in the dev database (every e2e user is `…@example.com`) can be removed with `pnpm --filter @replywise/db cleanup:e2e` (dry run: prints counts) and then `pnpm --filter @replywise/db cleanup:e2e --apply`.
 
 ## Deployment
 
@@ -42,7 +38,7 @@ Two images, one Postgres (≥16), one Redis:
 | worker | `docker build -f apps/worker/Dockerfile .` | `node apps/worker/dist/index.js` |
 
 Release step before starting new versions: `node apps/worker/dist/migrate.js` (worker image).
-Required env: see `.env.example`. In production `LOCAL_KEKS` is replaced by a KMS key provider (milestone M6).
+Required env: see `.env.example`. In production `LOCAL_KEKS` is replaced by a KMS key provider (milestone M7b). Set `CLIENT_IP_HEADER` to the header your proxy overwrites with the client IP (confirmed per host in M7b).
 
 ## Connecting mailboxes in development
 
@@ -118,3 +114,11 @@ Open a thread and click **Summarize** for a short AI summary, or choose a tone, 
 - **Search.** Press `/` (or use the box above the list) to search subjects, senders and previews of everything synced. **Search all of Gmail** runs your query (Gmail syntax) against the mailbox and lets you **Import** an older thread; it is limited to 30 requests per minute per user, shared by searches and imports. Message bodies are not searched locally.
 
 No new Google scope is needed: `gmail.compose` already allows sending drafts.
+
+## Limits and hardening (M7a)
+
+- **AI limits per user and hour:** 30 summaries, 30 reply drafts (clicks plus auto-draft) and 300 classifications, counted from recorded usage plus requests still running. Over the limit, Summarize and Generate say "Hourly limit for this action reached — try again later" and nothing is charged; auto-draft and the classification scan simply wait for the window to free.
+- **Content Security Policy:** every page gets a fresh nonce; scripts run only with it (`'strict-dynamic'`, no `'unsafe-inline'`). Because of the nonce, every page renders per request.
+- **Client IP:** only the header named by `CLIENT_IP_HEADER` is trusted (Better Auth's rate limiter and the audit log). Unset locally, so no IP is read from headers; `x-forwarded-for` is never trusted on its own.
+- **Background jobs:** if Redis does not take a job within 5 seconds, the action says "Background service unavailable — try again" and nothing stays pending.
+- **Logs:** the web app logs with pino like the worker: ids, fixed codes and error class names only.
