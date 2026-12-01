@@ -3,6 +3,10 @@ import { e2eDatabaseUrl, e2eRedisUrl } from "./e2e/test-env";
 
 // e2e uses replywise_test, like `pnpm test:int` (which truncates it): never run both at once.
 const databaseUrl = e2eDatabaseUrl();
+const redisUrl = e2eRedisUrl();
+// Opt-in: E2E_SKIP_BUILD=1 starts the existing production build (run `pnpm build` yourself
+// first). CI builds in an earlier step, so it never builds here either.
+const skipBuild = Boolean(process.env.CI) || process.env.E2E_SKIP_BUILD === "1";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -20,25 +24,32 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /responsive\.spec\.ts/ },
   ],
   webServer: {
-    // Playwright starts webServer before globalSetup, so the command itself creates (when
-    // missing) and migrates replywise_test before the server starts (spec M7a §6). Idempotent.
+    // Before the server starts, the command creates (when missing) and migrates replywise_test
+    // (spec M7a §6), then flushes Redis db 1: no worker runs during e2e, so enqueued jobs would
+    // pile up across runs (flush-redis.ts refuses any index but 1). Both steps are idempotent.
     // Always test a production build: `next dev` compiles routes on demand, which made
-    // first navigations take >5s and tests flaky. CI builds in an earlier step.
-    command: `pnpm --filter @replywise/db e2e:prepare && ${
-      process.env.CI ? "pnpm start" : "pnpm build && pnpm start"
-    }`,
+    // first navigations take >5s and tests flaky.
+    command: [
+      "pnpm --filter @replywise/db e2e:prepare",
+      // packages/db provides tsx; the script resolves @replywise/queue from apps/web.
+      "pnpm --filter @replywise/db exec tsx ../../apps/web/e2e/flush-redis.ts",
+      ...(skipBuild ? [] : ["pnpm build"]),
+      "pnpm start",
+    ].join(" && "),
     url: "http://localhost:3000/sign-in",
     // Never test a server someone left on :3000: it may run old code against the dev database.
     reuseExistingServer: false,
-    timeout: 180_000,
+    // A local `next build` takes about 15 minutes on an 8 GB machine.
+    timeout: process.env.CI ? 180_000 : 1_200_000,
     env: {
       ...(process.env as Record<string, string>),
       // e2e data never reaches the dev database or the dev worker's Redis (spec M7a §6).
       // dotenv-cli in `pnpm start` does not override variables that are already set.
       DATABASE_URL: databaseUrl,
-      REDIS_URL: e2eRedisUrl(),
-      // Read only by `@replywise/db e2e:prepare`.
+      REDIS_URL: redisUrl,
+      // Read only by `@replywise/db e2e:prepare` and e2e/flush-redis.ts.
       E2E_DATABASE_URL: databaseUrl,
+      E2E_REDIS_URL: redisUrl,
       // The e2e client sends its address in this header (helpers.ts assignUniqueClientIp).
       CLIENT_IP_HEADER: "x-e2e-client-ip",
       // Outlook stays unconfigured in e2e so the disabled-button explanation is tested.
