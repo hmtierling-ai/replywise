@@ -32,3 +32,19 @@ export function requestContext(
 export function betterAuthIpHeaders(clientIpHeader: string | undefined): string[] {
   return clientIpHeader ? [clientIpHeader] : [];
 }
+
+export const SHARED_LOGIN_BUCKET_WARNING =
+  "CLIENT_IP_HEADER is unset: login rate limiting uses one shared bucket for all clients; set CLIENT_IP_HEADER to the proxy's client-IP header";
+
+/**
+ * Production without CLIENT_IP_HEADER still starts (spec M7a §3.2), but every login shares one
+ * Better Auth rate-limit bucket. Called once, when auth is first initialised.
+ */
+export function warnIfSharedLoginBucket(
+  env: { NODE_ENV?: string; CLIENT_IP_HEADER?: string },
+  logger: { warn(message: string): void },
+): void {
+  if (env.NODE_ENV === "production" && !env.CLIENT_IP_HEADER) {
+    logger.warn(SHARED_LOGIN_BUCKET_WARNING);
+  }
+}

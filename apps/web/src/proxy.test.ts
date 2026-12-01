@@ -47,8 +47,21 @@ describe("proxy matcher", () => {
     }
   });
 
+  it("runs on page paths that only start with api", () => {
+    for (const url of ["/apple", "/api-keys", "/apiary"]) {
+      expect(matches(url), url).toBe(true);
+    }
+  });
+
   it("skips API routes and Next's static files", () => {
-    for (const url of ["/api/auth/get-session", "/_next/static/chunks/a.js", "/favicon.ico"]) {
+    for (const url of [
+      "/api/auth/get-session",
+      "/api",
+      "/_next/static/x.js",
+      "/_next/static/chunks/a.js",
+      "/_next/image",
+      "/favicon.ico",
+    ]) {
       expect(matches(url), url).toBe(false);
     }
   });

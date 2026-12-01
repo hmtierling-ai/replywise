@@ -7,10 +7,13 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "./db";
 import { getEnv } from "./env";
-import { betterAuthIpHeaders } from "./request-context";
+import { getLogger } from "./logger";
+import { betterAuthIpHeaders, warnIfSharedLoginBucket } from "./request-context";
 
 function createAuth() {
   const env = getEnv();
+  // Once per process: getAuth() caches the instance.
+  warnIfSharedLoginBucket(env, getLogger());
   const google =
     env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
       ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
