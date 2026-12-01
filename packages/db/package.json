@@ -13,7 +13,9 @@
     "test": "vitest run --passWithNoTests",
     "test:int": "vitest run -c vitest.int.config.ts",
     "generate": "drizzle-kit generate",
-    "migrate": "dotenv -e ../../.env -- tsx src/bin/migrate.ts"
+    "migrate": "dotenv -e ../../.env -- tsx src/bin/migrate.ts",
+    "cleanup:e2e": "dotenv -e ../../.env -- tsx src/bin/cleanup-e2e.ts",
+    "e2e:prepare": "tsx src/bin/prepare-e2e.ts"
   },
   "dependencies": {
     "@replywise/core": "workspace:*",

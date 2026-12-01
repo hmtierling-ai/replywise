@@ -21,8 +21,16 @@ pnpm dev               # web on http://localhost:3000 + worker
 ```bash
 pnpm lint && pnpm typecheck && pnpm test   # no infrastructure needed
 pnpm test:int                              # needs docker compose up
-pnpm --filter @replywise/web e2e           # needs docker compose up + migrated dev DB
+pnpm --filter @replywise/web e2e --workers=1   # needs docker compose up
 ```
+
+e2e never touches the dev data: Playwright derives its URLs from `.env` and runs the app against
+the `replywise_test` database (created and migrated before the server starts) and Redis index 1.
+It always starts its own server, so port 3000 must be free. `pnpm test:int` uses the same
+`replywise_test` database and truncates it, so **never run `test:int` and e2e at the same time**.
+
+Users left in the dev database by older e2e runs (emails ending in `@example.com`) can be removed
+with `pnpm --filter @replywise/db cleanup:e2e`. It only counts by default; add `--apply` to delete.
 
 ## Deployment
 

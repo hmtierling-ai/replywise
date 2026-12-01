@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createDb, mailAccounts } from "@replywise/db";
 import { signUp } from "./helpers";
+import { e2eDatabaseUrl } from "./test-env";
 
 test("the inbox points new users to the mailboxes page", async ({ page }) => {
   await signUp(page);
@@ -66,8 +67,7 @@ test("a user can see a reconnect prompt and disconnect a mailbox that needs reau
   const email = await signUp(page);
   const mailboxEmail = `mailbox-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@gmail.example`;
 
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) throw new Error("DATABASE_URL must be set for e2e");
+  const databaseUrl = e2eDatabaseUrl();
   const { db, close } = createDb(databaseUrl, { max: 1 });
   try {
     const user = await db.query.users.findFirst({ where: (u, { eq }) => eq(u.email, email) });
@@ -116,8 +116,7 @@ test("a user can see a reconnect prompt and disconnect a mailbox that needs reau
 });
 
 async function countOAuthStates(email: string): Promise<number> {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) throw new Error("DATABASE_URL must be set for e2e");
+  const databaseUrl = e2eDatabaseUrl();
   const { db, close } = createDb(databaseUrl, { max: 1 });
   try {
     const user = await db.query.users.findFirst({ where: (u, { eq }) => eq(u.email, email) });

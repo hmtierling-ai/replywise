@@ -14,8 +14,9 @@ import {
 } from "@replywise/db";
 import { desc, eq } from "drizzle-orm";
 import { FAKE_GMAIL_TOKEN } from "./fake-gmail";
+import { e2eDatabaseUrl } from "./test-env";
 
-/** Direct DB seeding for e2e. Uses the same DATABASE_URL and LOCAL_KEKS as the server. */
+/** Direct DB seeding for e2e: the e2e database (test-env.ts) and the server's LOCAL_KEKS. */
 export async function withSeed<T>(
   fn: (seed: {
     aiKey: (
@@ -85,9 +86,9 @@ export async function withSeed<T>(
     ) => Promise<void>;
   }) => Promise<T>,
 ): Promise<T> {
-  const url = process.env.DATABASE_URL;
+  const url = e2eDatabaseUrl();
   const keks = process.env.LOCAL_KEKS;
-  if (!url || !keks) throw new Error("DATABASE_URL and LOCAL_KEKS must be set for e2e seeding");
+  if (!keks) throw new Error("LOCAL_KEKS must be set for e2e seeding");
   const { db, close } = createDb(url, { max: 1 });
   const encryptor = createEncryptor(LocalKeyProvider.fromEnv(keks));
   try {
