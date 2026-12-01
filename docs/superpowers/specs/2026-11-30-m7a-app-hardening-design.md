@@ -73,7 +73,7 @@
 
 ## 6. Test isolation and dev-data cleanup
 
-- **Separate e2e database:** Playwright's web server and seed use `replywise_test` (same Postgres container) and Redis database index 1. A Playwright global setup creates the database if missing and runs the migrations before the suite. `reuseExistingServer` is turned off so a stale server on :3000 is never tested.
+- **Separate e2e database:** Playwright's web server and seed use `replywise_test` (same Postgres container) and Redis database index 1. The Playwright web server command first runs `pnpm --filter @replywise/db e2e:prepare` (creates the database if missing and runs the migrations) and flushes Redis db 1, because Playwright starts the web server before any global setup. `reuseExistingServer` is turned off so a stale server on :3000 is never tested.
 - **Dev cleanup script:** `pnpm --filter @replywise/db cleanup:e2e` deletes users whose email ends with `@example.com` (all e2e users; cascades remove their mailboxes, threads, insights, drafts and usage). It defaults to a dry run that prints counts; deletion needs `--apply`. The user's real account is never matched. The controller runs the dry run and applies it only after the user approves the counts.
 
 ## 7. Testing
