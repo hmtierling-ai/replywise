@@ -52,6 +52,7 @@
 - `error=access_denied` (and any provider error parameter) consumes the OAuth state immediately instead of waiting for the hourly purge.
 - A concurrent first connect of the same mailbox (unique-index conflict) returns "already connected" instead of `provider_error`.
 - Revoke failures are logged with the error class only.
+- Exception (plan-time clarification, 2026-11-30): on a unique-index conflict (a concurrent connect of the same mailbox won), the grant is NOT revoked, because Google revokes per user and client and that would invalidate the winning connection's tokens. A failed *reconnect* does revoke, which also invalidates the existing mailbox's grant; the user reconnects once.
 
 ### 3.4 Accessibility of the mailbox settings
 - Disabled connect buttons show visible text explaining why (e.g. provider not configured).
@@ -72,7 +73,7 @@
 
 ## 6. Test isolation and dev-data cleanup
 
-- **Separate e2e database:** Playwright's web server and seed use `replywise_test` (same Postgres container) and Redis database index 1. A Playwright global setup creates the database if missing and runs the migrations before the suite. `reuseExistingServer` is turned off so a stale server on :3000 is never tested.
+- **Separate e2e database:** Playwright's web server and seed use `replywise_test` (same Postgres container) and Redis database index 1. The Playwright web server command first runs `pnpm --filter @replywise/db e2e:prepare` (creates the database if missing and runs the migrations) and flushes Redis db 1, because Playwright starts the web server before any global setup. `reuseExistingServer` is turned off so a stale server on :3000 is never tested.
 - **Dev cleanup script:** `pnpm --filter @replywise/db cleanup:e2e` deletes users whose email ends with `@example.com` (all e2e users; cascades remove their mailboxes, threads, insights, drafts and usage). It defaults to a dry run that prints counts; deletion needs `--apply`. The user's real account is never matched. The controller runs the dry run and applies it only after the user approves the counts.
 
 ## 7. Testing

@@ -1,19 +1,7 @@
 import type { ThreadSummary } from "@replywise/db";
 import Link from "next/link";
-import { summarizeThreadAction } from "@/app/(app)/thread/[id]/actions";
-import { Button } from "@/components/ui/button";
+import { SummarizeForm } from "@/components/thread/summarize-form";
 import { generationError } from "@/lib/draft-messages";
-
-function SummarizeForm({ threadId, label }: { threadId: string; label: string }) {
-  return (
-    <form action={summarizeThreadAction}>
-      <input type="hidden" name="threadId" value={threadId} />
-      <Button type="submit" size="sm" variant="outline">
-        {label}
-      </Button>
-    </form>
-  );
-}
 
 export function SummaryPanel({
   threadId,

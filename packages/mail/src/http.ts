@@ -162,6 +162,25 @@ export async function requestJson(
   return jsonOrThrow(response, url);
 }
 
+/** DELETE with the same timeout and error classification as getJson; any body is ignored. */
+export async function requestDelete(
+  fetchImpl: FetchLike,
+  url: string,
+  accessToken: string,
+): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetchImpl(url, {
+      method: "DELETE",
+      headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" },
+      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+    });
+  } catch (error) {
+    throw classify(error, url);
+  }
+  await jsonOrThrow(response, url);
+}
+
 export function tokenGrantFrom(
   body: Record<string, unknown>,
   now: Date,

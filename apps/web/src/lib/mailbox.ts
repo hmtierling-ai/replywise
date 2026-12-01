@@ -1,10 +1,11 @@
 import "server-only";
 import { MAIL_PROVIDERS, type MailProviderId } from "@replywise/core";
 import { createMailOAuthProviders, type MailOAuthProviders } from "@replywise/mail";
-import type { MailboxDeps } from "@replywise/mailbox";
+import type { MailboxDeps, RequestContext } from "@replywise/mailbox";
 import { getEncryptor } from "./crypto";
 import { getDb } from "./db";
 import { getEnv } from "./env";
+import { requestContext as buildRequestContext } from "./request-context";
 
 let providers: MailOAuthProviders | undefined;
 
@@ -35,4 +36,7 @@ export function appUrl(path: string): URL {
   return new URL(path, getEnv().APP_URL);
 }
 
-export { requestContext } from "./request-context";
+/** Audit context of this request; the IP comes only from CLIENT_IP_HEADER. */
+export function requestContext(headers: Headers): RequestContext {
+  return buildRequestContext(headers, getEnv().CLIENT_IP_HEADER);
+}

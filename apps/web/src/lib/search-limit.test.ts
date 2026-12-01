@@ -39,4 +39,16 @@ describe("acquireGmailSearchSlot", () => {
     expect([...store.keys.keys()].some((k) => k.includes(":lock:"))).toBe(false);
     expect((await acquireGmailSearchSlot(store, "u1", NOW + 60_000)).ok).toBe(true);
   });
+
+  it("releases only its own lock, never a newer search's", async () => {
+    const store = memoryStore();
+    const slow = await acquireGmailSearchSlot(store, "u1", NOW, "token-a");
+    expect(slow.ok).toBe(true);
+    // The slow search's lock expired and a second search took the slot.
+    store.keys.delete("rw:gmail-search:lock:u1");
+    expect((await acquireGmailSearchSlot(store, "u1", NOW, "token-b")).ok).toBe(true);
+    if (slow.ok) await slow.release();
+    expect(store.keys.get("rw:gmail-search:lock:u1")).toBe("token-b");
+    expect((await acquireGmailSearchSlot(store, "u1", NOW, "token-c")).ok).toBe(false);
+  });
 });

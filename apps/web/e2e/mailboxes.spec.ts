@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createDb, mailAccounts } from "@replywise/db";
 import { signUp } from "./helpers";
+import { e2eDatabaseUrl } from "./test-env";
 
 test("the inbox points new users to the mailboxes page", async ({ page }) => {
   await signUp(page);
@@ -8,6 +9,8 @@ test("the inbox points new users to the mailboxes page", async ({ page }) => {
   await expect(page).toHaveURL(/\/settings\/mailboxes$/);
   await expect(page.getByRole("heading", { name: "Mailboxes" })).toBeVisible();
   await expect(page.getByText("No mailboxes connected yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect Outlook" })).toBeDisabled();
+  await expect(page.getByText("Outlook isn't set up on this server yet")).toBeVisible();
 });
 
 test("connecting Gmail redirects to Google with PKCE and minimal scopes", async ({ page }) => {
@@ -64,8 +67,7 @@ test("a user can see a reconnect prompt and disconnect a mailbox that needs reau
   const email = await signUp(page);
   const mailboxEmail = `mailbox-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@gmail.example`;
 
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) throw new Error("DATABASE_URL must be set for e2e");
+  const databaseUrl = e2eDatabaseUrl();
   const { db, close } = createDb(databaseUrl, { max: 1 });
   try {
     const user = await db.query.users.findFirst({ where: (u, { eq }) => eq(u.email, email) });
@@ -87,6 +89,12 @@ test("a user can see a reconnect prompt and disconnect a mailbox that needs reau
     await expect(page.getByText(mailboxEmail)).toBeVisible();
     await expect(page.getByText("Reconnect needed")).toBeVisible();
     await expect(page.getByRole("button", { name: "Reconnect" })).toBeVisible();
+    await expect(
+      page.getByText("Gmail stopped accepting Replywise's access", { exact: false }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reconnect" })).toHaveAccessibleDescription(
+      /Click Reconnect and sign in again/,
+    );
 
     await page.getByRole("button", { name: `Disconnect ${mailboxEmail}` }).click();
     const dialog = page.getByRole("alertdialog");
@@ -105,4 +113,36 @@ test("a user can see a reconnect prompt and disconnect a mailbox that needs reau
   } finally {
     await close();
   }
+});
+
+async function countOAuthStates(email: string): Promise<number> {
+  const databaseUrl = e2eDatabaseUrl();
+  const { db, close } = createDb(databaseUrl, { max: 1 });
+  try {
+    const user = await db.query.users.findFirst({ where: (u, { eq }) => eq(u.email, email) });
+    if (!user) throw new Error("signed-up user not found in the database");
+    const rows = await db.query.mailOAuthStates.findMany({
+      where: (s, { eq }) => eq(s.userId, user.id),
+    });
+    return rows.length;
+  } finally {
+    await close();
+  }
+}
+
+test("declining consent consumes the OAuth state at once", async ({ page }) => {
+  const email = await signUp(page);
+  let state = "";
+  await page.route("https://accounts.google.com/**", async (route) => {
+    state = new URL(route.request().url()).searchParams.get("state") ?? "";
+    await route.fulfill({ status: 200, contentType: "text/html", body: "<h1>Google (stub)</h1>" });
+  });
+  await page.goto("/settings/mailboxes");
+  await page.getByRole("button", { name: "Connect Gmail" }).click();
+  await expect(page.getByRole("heading", { name: "Google (stub)" })).toBeVisible();
+  expect(await countOAuthStates(email)).toBe(1);
+
+  await page.goto(`/api/oauth/gmail/callback?error=access_denied&state=${state}`);
+  await expect(page.getByRole("alert").filter({ hasText: "You declined access" })).toBeVisible();
+  expect(await countOAuthStates(email)).toBe(0);
 });

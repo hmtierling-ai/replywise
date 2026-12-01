@@ -3,7 +3,7 @@ import { insertAuditLog, mailAccounts } from "@replywise/db";
 import { OAuthError } from "@replywise/mail";
 import { eq } from "drizzle-orm";
 import { clock, type MailboxDeps } from "./deps";
-import { ConnectError, MailAccountNotFoundError, ReauthRequiredError } from "./errors";
+import { MailAccountNotFoundError, MailboxNotReadyError, ReauthRequiredError } from "./errors";
 import { decryptTokens, encryptTokens } from "./tokens-codec";
 
 export const REFRESH_SKEW_MS = 5 * 60 * 1000;
@@ -18,6 +18,14 @@ export interface AccessTokenOptions {
 
 function isFresh(expiresAt: string, now: Date, minValidityMs: number): boolean {
   return new Date(expiresAt).getTime() - minValidityMs > now.getTime();
+}
+
+async function readTokens(deps: MailboxDeps, mailAccountId: string, blob: Buffer) {
+  try {
+    return await decryptTokens(deps.encryptor, mailAccountId, blob);
+  } catch {
+    throw new MailboxNotReadyError(mailAccountId, "tokens_unreadable");
+  }
 }
 
 /**
@@ -48,7 +56,7 @@ export async function getValidAccessToken(
     .where(eq(mailAccounts.id, mailAccountId));
   if (!current) throw new MailAccountNotFoundError(mailAccountId);
   if (current.status === "needs_reauth") throw new ReauthRequiredError(mailAccountId);
-  const stored = await decryptTokens(deps.encryptor, current.id, current.tokensCiphertext);
+  const stored = await readTokens(deps, current.id, current.tokensCiphertext);
   if (isFresh(stored.expiresAt, clock(deps), minValidityMs)) {
     return { accessToken: stored.accessToken, provider: current.provider };
   }
@@ -63,13 +71,13 @@ export async function getValidAccessToken(
     if (account.status === "needs_reauth") return { reauth: true };
 
     const now = clock(deps);
-    const tokens = await decryptTokens(deps.encryptor, account.id, account.tokensCiphertext);
+    const tokens = await readTokens(deps, account.id, account.tokensCiphertext);
     if (isFresh(tokens.expiresAt, now, minValidityMs)) {
       return { accessToken: tokens.accessToken, provider: account.provider };
     }
 
     const provider = deps.providers[account.provider];
-    if (!provider) throw new ConnectError("not_configured");
+    if (!provider) throw new MailboxNotReadyError(account.id, "provider_not_configured");
 
     try {
       const grant = await provider.refresh(tokens, now);

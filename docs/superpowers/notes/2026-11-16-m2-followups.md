@@ -40,22 +40,22 @@ The final whole-branch review verdict was "ready to merge with fixes"; the fixes
 ## M6 (hardening) list
 
 - Better Auth's rate limiter keys on `x-forwarded-for`, which clients can spoof: configure the trusted IP header
-  and require the proxy to overwrite XFF. **Blocks any public deployment.**
-- Audit IP is the leftmost `x-forwarded-for` (now length-capped) — trust only the proxy-provided value.
+  and require the proxy to overwrite XFF. **Blocks any public deployment.** — done in M7a
+- Audit IP is the leftmost `x-forwarded-for` (now length-capped) — trust only the proxy-provided value. — done in M7a
 - Concurrent first connect of the same mailbox surfaces as `provider_error` (unique index prevents duplicates);
-  catch the unique violation and treat it as a reconnect.
-- Revoke the fresh grant when `getProfile` or the upsert fails after a successful code exchange.
-- Log revoke failures (error class only); switch the callback's `console.error` to the pino logger.
-- Consume the OAuth state on `error=access_denied` instead of waiting for the hourly purge.
-- `getValidAccessToken` throws `ConnectError("not_configured")` outside the connect flow — use a dedicated error.
+  catch the unique violation and treat it as a reconnect. — done in M7a
+- Revoke the fresh grant when `getProfile` or the upsert fails after a successful code exchange. — done in M7a
+- Log revoke failures (error class only); switch the callback's `console.error` to the pino logger. — done in M7a
+- Consume the OAuth state on `error=access_denied` instead of waiting for the hourly purge. — done in M7a
+- `getValidAccessToken` throws `ConnectError("not_configured")` outside the connect flow — use a dedicated error. — done in M7a
 - Encrypt tokens outside the row lock once a KMS key provider is used.
 - Accessibility: visible text for disabled connect buttons, explanation when a `needs_reauth` mailbox's provider
-  is not configured, focus-visible styles on text links, hide decorative arrows from screen readers.
+  is not configured, focus-visible styles on text links, hide decorative arrows from screen readers. — done in M7a (visible text and the needs_reauth explanation only; focus styles and decorative arrows remain open)
 - Docs: production redirect URIs (`${APP_URL}/api/oauth/...`), Google testing-mode refresh tokens expire after
   7 days, Gmail scopes listed in the README; Google revocation is per user+client (two Replywise users sharing a
   Gmail account affect each other on disconnect); Outlook uses `prompt=select_account` rather than the spec's
   `prompt=consent`; add `@replywise/mailbox` to the spec §3 package table.
-- Playwright `reuseExistingServer` can test a stale local server on :3000.
+- Playwright `reuseExistingServer` can test a stale local server on :3000. — done in M7a
 - Commit co-author trailers are inconsistent across M2 commits (Opus 5.5 vs Haiku 5.5).
 
 ## M4 decisions to revisit
@@ -105,8 +105,22 @@ The final whole-branch review verdict was "ready to merge with fixes"; the fixes
 - Nav counts are total threads per view: an `aria-hidden` badge plus sr-only text (", 12 threads") in the link name; they refresh on full loads and Server Actions, not on every client navigation.
 - Local search uses ILIKE + pg_trgm on subject, snippet and a generated `participants_text`; no body search, limit 50, newest first. Since migration 0004, `participants_text` holds only participant names and addresses (IMMUTABLE SQL function `participants_search_text`), so JSON keys, `null` and punctuation never match.
 - The confirmed body is the sent body: `scheduleSend` only applies while `body_ciphertext` still equals the bytes the action decrypted and compared (encryption is randomised, so any re-save changes them); otherwise the action answers `draft_changed`.
-- If the enqueue fails and the undo fails too, the action answers `send_still_scheduled` ("may still be sent — reload to undo"), since recovery may still send the scheduled row. The Redis limiter fails closed: a failed INCR throws and maps to `gmail_error`.
+- If the enqueue fails and the send cannot be undone, the action answers `send_still_scheduled` ("may still be sent — reload to undo"): either the undo throws, so recovery may still send the scheduled row, or `undoSend` returns null because the worker already claimed the send. The Redis limiter fails closed: a failed INCR throws and maps to `gmail_error`.
 - Migration ordering (Postgres 55P04): Drizzle applies all pending migrations in one transaction. On a fresh database, a later migration that uses the `draft_status` values added by 0003 (`scheduled`, `sending`, `sent`, `send_failed`) in a default, in data or in a partial-index predicate would fail together with 0003. Future migrations must not use those values that way, or must be applied in a separate migrate run.
 - Gmail search: one in-flight search per user plus 30 Gmail requests per minute (searches and imports share the window), Redis fixed-minute counters. A recent inbox thread imported by hand is classified like any synced thread; old imports never are.
 - `E2E_FAKE_GMAIL_URL` (loopback only) points the web app's Gmail client at the e2e fake.
 - Deferred: Outlook sending/search/import, reply-all, attachments, a setting for which Gmail tabs are hidden.
+
+## M7a decisions to revisit
+
+- AI limits are 30 summaries, 30 drafts and 300 classifications per user per rolling hour, counted in Postgres (`countAiRequests`) from `ai_usage_events` plus fresh pending summary/draft rows (younger than `PENDING_STALE_MS`, 5 min). The web check runs before the pending row exists, so two simultaneous clicks can both pass at 29; acceptable for a soft limit. Over-limit users are filtered out inside the classification scan SQL, and the scan spends at most the remaining classify budget per user per run.
+- Nonce CSP: the root layout sets `instant = false` and reads `headers()` outside `<Suspense>`, so every route renders per request and there are no static shells. The proxy matcher is `/((?!api/|api$|_next/static|_next/image|favicon\.ico).*)` (so pages such as `/api-keys` are not skipped); API routes are outside it and get `default-src 'none'` from `next.config.ts` headers.
+- `CLIENT_IP_HEADER` controls the client IP. When it is unset, Better Auth uses a shared rate-limit bucket in production (127.0.0.1 in development). Railway's header is to be confirmed in M7b; production must set it, and the web app logs a warning at first auth use when it is unset in production.
+- OAuth: a unique-index conflict (23505 on `mail_accounts_user_provider_email_uq` only) answers `already_connected` and does not revoke (Google revocation is per user+client and would revoke the winner's tokens). Any other failed callback, including a failed reconnect, revokes the whole grant, so a reconnected mailbox's stored grant is invalidated and it will ask to reconnect again.
+- Enqueues from the web app are bounded at 5 s. `queue_unavailable` fails the pending row (the row renders the copy; the Summarize/Generate forms only render `ai_rate_limited`). For sends, `send_still_scheduled` is answered when the enqueue fails and the send cannot be undone: the undo throws, or `undoSend` returns null because the worker already claimed the send. A timed-out enqueue may still land later; the worker ignores rows that are no longer pending.
+- The send limit lives in `scheduleSend`'s UPDATE as a subquery, behind a per-user `pg_advisory_xact_lock`: without it, READ COMMITTED lets two tabs both pass the count.
+- Only HTTP 400/401/403/404 after the send call are `send_rejected`; 408, 409 and every other non-rate-limit failure are `send_unconfirmed`. A losing concurrent send run deletes the Gmail draft it created (best effort).
+- `MailboxNotReadyError` (provider unconfigured or tokens unreadable) maps to `gmail_reauth` in the worker, `needs_reauth` in Gmail search and a fixed `last_error` in sync.
+- e2e uses `replywise_test` and Redis db 1. `pnpm test:int` and e2e share `replywise_test` and must never run at the same time. `cleanup:e2e` does a dry run by default; `--apply` deletes `…@example.com` users and their audit rows from the dev database.
+- Deferred to M7b: KMS key provider, error tracking, Railway deployment, and encrypting tokens outside the row lock.
+- Postponed: category calibration.

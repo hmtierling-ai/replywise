@@ -10,6 +10,7 @@ const WORKER_CODES = [
   "gmail_reauth",
   "gmail_unavailable",
   "no_recipient",
+  "queue_unavailable",
   "internal",
 ];
 
@@ -44,5 +45,16 @@ describe("sendActionError", () => {
     expect(copy).toMatch(/may still be sent/);
     expect(copy).toMatch(/Reload the page to undo/);
     expect(copy).not.toMatch(/Nothing was sent/);
+  });
+});
+
+describe("queue_unavailable", () => {
+  it("has the fixed copy for rows and for the send action", () => {
+    expect(generationError("queue_unavailable")).toBe(
+      "Background service unavailable — try again.",
+    );
+    expect(sendActionError("queue_unavailable")).toBe(
+      "Background service unavailable — try again. Nothing was sent.",
+    );
   });
 });

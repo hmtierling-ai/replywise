@@ -145,3 +145,21 @@ test("the auto-draft toggle persists", async ({ page }) => {
     page.getByRole("checkbox", { name: `Auto-draft replies for ${mailboxEmail}` }),
   ).toBeChecked();
 });
+
+test("Summarize and Generate explain the hourly limit and start nothing", async ({ page }) => {
+  const { email, threadId } = await setup(page);
+  await withSeed(async (seed) => {
+    await seed.usage(email, "summarize", 30);
+    await seed.usage(email, "draft", 30);
+  });
+  await page.goto(`/thread/${threadId}`);
+  const panel = page.getByRole("region", { name: "Thread summary" });
+  await panel.getByRole("button", { name: "Summarize", exact: true }).click();
+  await expect(alert(panel, "Hourly limit for this action reached")).toBeVisible();
+  await expect(status(panel, "Summarizing")).toHaveCount(0);
+
+  const composer = page.getByRole("region", { name: "Reply" });
+  await composer.getByRole("button", { name: "Generate reply" }).click();
+  await expect(alert(composer, "Hourly limit for this action reached")).toBeVisible();
+  await expect(status(composer, "Writing a reply")).toHaveCount(0);
+});

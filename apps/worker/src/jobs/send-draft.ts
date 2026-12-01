@@ -12,7 +12,7 @@ import {
   recordSendDraftId,
   SEND_DELAY_MS,
 } from "@replywise/db";
-import { type GmailSendFactory, ProviderHttpError } from "@replywise/mail";
+import { type GmailDraftsApi, type GmailSendFactory, ProviderHttpError } from "@replywise/mail";
 import { createGmailSendApi } from "@replywise/mail/gmail-send";
 import { getValidAccessToken } from "@replywise/mailbox";
 import type { JobContext, JobQueue } from "@replywise/queue";
@@ -33,6 +33,30 @@ export type SendDraftDeps = SaveDraftDeps & {
 /** A delayed job can fire a little early: wait at most this long for the undo window to end. */
 const MAX_EARLY_MS = SEND_DELAY_MS + 5_000;
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Statuses that prove Gmail refused the send (spec M7a §5): the reply may be confirmed again.
+ * Any other failure after the call may have reached Gmail is send_unconfirmed.
+ */
+const SEND_REJECTED_STATUSES: ReadonlySet<number> = new Set([400, 401, 403, 404]);
+
+/**
+ * A run that lost the send to another run created a Gmail draft no row points to: delete it so
+ * no second copy of the reply stays in Gmail Drafts. Best effort; drafts.delete is not delivery.
+ */
+async function discardOrphanDraft(
+  deps: SendDraftDeps,
+  drafts: GmailDraftsApi,
+  orphanDraftId: string,
+  meta: { draftId: string; threadId: string; mailAccountId: string },
+): Promise<void> {
+  try {
+    await drafts.deleteDraft(orphanDraftId);
+    deps.logger.info(meta, "orphan gmail draft deleted");
+  } catch (error) {
+    deps.logger.warn({ ...meta, error: safeErrorFields(error) }, "orphan gmail draft not deleted");
+  }
+}
 
 /**
  * Delivers one reply the user confirmed (spec M6 §2.2): claim → write the Gmail draft (M5 code) →
@@ -133,13 +157,20 @@ async function deliver(
     const raw = await buildDraftRaw(deps, draft, source);
     // Outside any transaction: a token refresh may call the provider.
     ({ accessToken } = await getValidAccessToken(deps.mailbox, source.thread.mailAccountId));
-    const written = await writeGmailDraft(deps.gmailDrafts(accessToken), draft.providerDraftId, {
+    const drafts = deps.gmailDrafts(accessToken);
+    const written = await writeGmailDraft(drafts, draft.providerDraftId, {
       raw,
       threadId: source.thread.providerThreadId,
     });
     providerDraftId = written;
     if (written !== draft.providerDraftId) {
-      await withWriteRetries(() => recordSendDraftId(deps.db, draftId, written));
+      const recorded = await withWriteRetries(() => recordSendDraftId(deps.db, draftId, written));
+      if (!recorded) {
+        // Another run marked the attempt (it sends its own draft) or the row left `sending`.
+        await discardOrphanDraft(deps, drafts, written, meta);
+        deps.logger.info({ draftId }, "draft send already attempted");
+        return;
+      }
     }
   } catch (error) {
     if (error instanceof ProviderHttpError && error.rateLimited) {
@@ -171,8 +202,7 @@ async function deliver(
       if (isFinalAttempt(context)) return stop("before_attempt", "gmail_unavailable", error);
       throw error;
     }
-    const rejected =
-      error instanceof ProviderHttpError && error.status >= 400 && error.status < 500;
+    const rejected = error instanceof ProviderHttpError && SEND_REJECTED_STATUSES.has(error.status);
     return stop("after_attempt", rejected ? "send_rejected" : "send_unconfirmed", error);
   }
 

@@ -86,3 +86,24 @@ describe("E2E_FAKE_GMAIL_URL", () => {
     ).toThrow(EnvValidationError);
   });
 });
+
+describe("CLIENT_IP_HEADER", () => {
+  const web = {
+    ...base,
+    APP_URL: "http://localhost:3000",
+    BETTER_AUTH_SECRET: "x".repeat(32),
+  };
+  it("is optional and accepts a lowercase header name", () => {
+    expect(parseEnv(webEnvSchema, web).CLIENT_IP_HEADER).toBeUndefined();
+    expect(parseEnv(webEnvSchema, { ...web, CLIENT_IP_HEADER: "x-real-ip" }).CLIENT_IP_HEADER).toBe(
+      "x-real-ip",
+    );
+  });
+  it("rejects anything else", () => {
+    for (const value of ["X-Real-IP", "x real ip", "x-real-ip:"]) {
+      expect(() => parseEnv(webEnvSchema, { ...web, CLIENT_IP_HEADER: value })).toThrow(
+        EnvValidationError,
+      );
+    }
+  });
+});

@@ -13,6 +13,7 @@ import {
   getValidAccessToken,
   MailAccountNotFoundError,
   type MailboxDeps,
+  MailboxNotReadyError,
   ReauthRequiredError,
 } from "@replywise/mailbox";
 import type { JobContext } from "@replywise/queue";
@@ -89,7 +90,11 @@ async function save(deps: SaveDraftDeps, draftId: string, context: JobContext): 
     const { accessToken } = await getValidAccessToken(deps.mailbox, source.thread.mailAccountId);
     api = deps.gmailDrafts(accessToken);
   } catch (error) {
-    if (error instanceof ReauthRequiredError || error instanceof MailAccountNotFoundError) {
+    if (
+      error instanceof ReauthRequiredError ||
+      error instanceof MailAccountNotFoundError ||
+      error instanceof MailboxNotReadyError
+    ) {
       return giveUp(error);
     }
     throw error;

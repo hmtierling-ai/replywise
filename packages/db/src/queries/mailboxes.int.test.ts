@@ -6,6 +6,7 @@ import { insertAuditLog } from "./audit";
 import {
   consumeOAuthState,
   deleteMailAccountForUser,
+  deleteOAuthState,
   getMailAccountForUser,
   insertOAuthState,
   listMailAccounts,
@@ -83,6 +84,22 @@ describe("OAuth states", () => {
     }
     expect(await purgeExpiredOAuthStates(db, now)).toBe(1);
     expect((await db.select().from(mailOAuthStates)).map((s) => s.stateHash)).toEqual(["fresh"]);
+  });
+
+  it("deletes an abandoned state only for its own user", async () => {
+    const alice = await insertUser(db);
+    const bob = await insertUser(db);
+    await insertOAuthState(db, {
+      stateHash: "h-abandoned",
+      userId: alice.id,
+      provider: "gmail",
+      codeVerifierCiphertext: Buffer.from("v"),
+      returnTo: "/settings/mailboxes",
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    expect(await deleteOAuthState(db, "h-abandoned", bob.id)).toBe(false);
+    expect(await deleteOAuthState(db, "h-abandoned", alice.id)).toBe(true);
+    expect(await db.select().from(mailOAuthStates)).toEqual([]);
   });
 });
 

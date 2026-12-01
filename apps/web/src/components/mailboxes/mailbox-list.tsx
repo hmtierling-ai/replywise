@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { formatSyncStatus } from "@/lib/inbox-format";
 import { configuredMailProviders } from "@/lib/mailbox";
-import { PROVIDER_LABEL } from "@/lib/mailbox-messages";
+import { PROVIDER_LABEL, reauthExplanation } from "@/lib/mailbox-messages";
 import { ConnectButtons } from "./connect-buttons";
 import { DisconnectButton } from "./disconnect-button";
 
@@ -51,12 +51,26 @@ export async function MailboxList() {
                   <form action={connectMailboxAction}>
                     <input type="hidden" name="provider" value={account.provider} />
                     <input type="hidden" name="loginHint" value={account.emailAddress} />
-                    <Button type="submit" size="sm">
+                    <Button
+                      type="submit"
+                      size="sm"
+                      aria-describedby={
+                        account.status === "needs_reauth" ? `reauth-${account.id}` : undefined
+                      }
+                    >
                       Reconnect
                     </Button>
                   </form>
                 ) : null}
                 <DisconnectButton mailAccountId={account.id} email={account.emailAddress} />
+                {account.status === "needs_reauth" ? (
+                  <p
+                    id={`reauth-${account.id}`}
+                    className="basis-full pl-7 text-xs text-destructive"
+                  >
+                    {reauthExplanation(account.provider, configured.includes(account.provider))}
+                  </p>
+                ) : null}
                 {account.provider === "gmail" ? (
                   <div className="basis-full pl-7">
                     <form action={setAutoDraftAction} className="flex items-center gap-2 text-xs">

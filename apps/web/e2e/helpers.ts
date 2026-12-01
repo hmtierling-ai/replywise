@@ -6,14 +6,15 @@ export const uniqueEmail = (prefix = "e2e") =>
   `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
 
 /**
- * Better Auth rate-limits sign-ups per client IP (about 3 per 10s). Parallel workers share
- * 127.0.0.1, so each test context gets its own forwarded address instead of weakening the limiter.
+ * Better Auth rate-limits sign-ups per client IP (about 3 per 10s). The e2e server trusts
+ * CLIENT_IP_HEADER=x-e2e-client-ip (playwright.config.ts), so each test context sends its own
+ * address there instead of weakening the limiter. x-forwarded-for is ignored by the app.
  */
 export async function assignUniqueClientIp(page: Page) {
   const octet = () => Math.floor(Math.random() * 250) + 1;
   await page
     .context()
-    .setExtraHTTPHeaders({ "x-forwarded-for": `10.${octet()}.${octet()}.${octet()}` });
+    .setExtraHTTPHeaders({ "x-e2e-client-ip": `10.${octet()}.${octet()}.${octet()}` });
 }
 
 export async function signUp(page: Page, options: { name?: string; email?: string } = {}) {

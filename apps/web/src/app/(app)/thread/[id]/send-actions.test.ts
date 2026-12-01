@@ -35,7 +35,11 @@ vi.mock("@replywise/db", () => dbMocks);
 vi.mock("@replywise/queue", () => ({
   sendJobId: (draftId: string, sendAt: Date) => `send_${draftId}_${sendAt.getTime()}`,
 }));
+vi.mock("@/lib/logger", () => ({
+  getLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
+}));
 
+import { sendActionError } from "@/lib/draft-messages";
 import { editFailedSendAction, scheduleSendAction, undoSendAction } from "./send-actions";
 
 beforeEach(() => {
@@ -125,13 +129,15 @@ describe("scheduleSendAction", () => {
     expect(dbMocks.scheduleSend).not.toHaveBeenCalled();
   });
 
-  it("refuses at 20 sends in the last hour", async () => {
+  it("answers send_rate_limited when the update was refused at 20 sends in the last hour", async () => {
+    dbMocks.scheduleSend.mockResolvedValue(false);
     dbMocks.countRecentSends.mockResolvedValue(20);
     await expect(scheduleSendAction({ draftId: DRAFT_ID, expectedBody: STORED })).resolves.toEqual({
       ok: false,
       error: "send_rate_limited",
     });
-    expect(dbMocks.scheduleSend).not.toHaveBeenCalled();
+    expect(dbMocks.scheduleSend).toHaveBeenCalledTimes(1);
+    expect(enqueue).not.toHaveBeenCalled();
   });
 
   it("enqueues nothing when the draft cannot be scheduled", async () => {
@@ -174,11 +180,21 @@ describe("scheduleSendAction", () => {
     });
   });
 
+  it("warns that the send may still go out when the worker claimed it before the undo", async () => {
+    // A timed-out add can land late: the worker may already own the row when undo runs.
+    enqueue.mockRejectedValue(new Error("queue_unavailable"));
+    dbMocks.undoSend.mockResolvedValue(null);
+    const result = await scheduleSendAction({ draftId: DRAFT_ID, expectedBody: STORED });
+    expect(result).toEqual({ ok: false, error: "send_still_scheduled" });
+    if (result.ok) throw new Error("unreachable");
+    expect(sendActionError(result.error)).not.toContain("Nothing was sent");
+  });
+
   it("hands control back when the job cannot be enqueued", async () => {
     enqueue.mockRejectedValue(new Error("redis down"));
     await expect(scheduleSendAction({ draftId: DRAFT_ID, expectedBody: STORED })).resolves.toEqual({
       ok: false,
-      error: "internal",
+      error: "queue_unavailable",
     });
     expect(dbMocks.undoSend).toHaveBeenCalledWith({}, "user-1", DRAFT_ID, NOW);
   });

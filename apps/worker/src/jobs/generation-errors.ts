@@ -5,7 +5,7 @@ import {
   isRetryableAiError,
 } from "@replywise/ai";
 import { InvalidRecipientError, ProviderHttpError } from "@replywise/mail";
-import { ReauthRequiredError } from "@replywise/mailbox";
+import { MailboxNotReadyError, ReauthRequiredError } from "@replywise/mailbox";
 
 /** The thread has no message from someone else to answer. */
 export class NoRecipientError extends Error {
@@ -21,7 +21,9 @@ export function errorCode(error: unknown): string {
   if (error instanceof AiRefusalError) return "ai_refused";
   if (error instanceof AiOutputError) return "ai_bad_output";
   if (isRetryableAiError(error)) return "ai_unavailable";
-  if (error instanceof ReauthRequiredError) return "gmail_reauth";
+  if (error instanceof ReauthRequiredError || error instanceof MailboxNotReadyError) {
+    return "gmail_reauth";
+  }
   if (error instanceof NoRecipientError) return "no_recipient";
   if (error instanceof InvalidRecipientError) return "no_recipient";
   if (error instanceof ProviderHttpError) return "gmail_unavailable";

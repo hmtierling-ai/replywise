@@ -3,11 +3,21 @@ export interface Header {
   value: string;
 }
 
-function contentSecurityPolicy(isProduction: boolean): string {
+/** Per-request CSP nonce: 16 random bytes, base64. Works in the Node and edge runtimes. */
+export function createNonce(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return btoa(String.fromCharCode(...bytes));
+}
+
+/**
+ * Page CSP (spec M7a §3.1). Scripts run only with this request's nonce; 'strict-dynamic' lets
+ * them load Next's chunks. No 'unsafe-inline' for scripts. Development keeps 'unsafe-eval'
+ * (React's debug stacks) and websockets (HMR). The other directives are unchanged from M6.
+ */
+export function contentSecurityPolicy(nonce: string, isProduction: boolean): string {
   return [
     "default-src 'self'",
-    // Nonce-based script-src arrives in M6; Next.js and next-themes need inline scripts today.
-    `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isProduction ? "" : " 'unsafe-eval'"}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
@@ -19,9 +29,13 @@ function contentSecurityPolicy(isProduction: boolean): string {
   ].join("; ");
 }
 
+/** CSP for API responses, which proxy.ts never sees: nothing may render, run or frame them. */
+export const API_CONTENT_SECURITY_POLICY =
+  "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
+/** Headers for every response. The page CSP is set per request by proxy.ts (it needs a nonce). */
 export function securityHeaders(isProduction: boolean): Header[] {
   const headers: Header[] = [
-    { key: "Content-Security-Policy", value: contentSecurityPolicy(isProduction) },
     { key: "X-Frame-Options", value: "DENY" },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

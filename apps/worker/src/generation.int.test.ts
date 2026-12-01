@@ -1,7 +1,9 @@
 import { AiRateLimitedError, AiRefusalError } from "@replywise/ai";
 import { createFakeAiProvider } from "@replywise/ai/testing";
+import { AI_HOURLY_LIMITS } from "@replywise/core";
 import { aad } from "@replywise/crypto";
 import {
+  aiUsageEvents,
   auditLogs,
   createPendingDraft,
   discardDraft,
@@ -164,6 +166,7 @@ function fakeGmailDrafts(
         if (options.error) throw options.error;
         return options.updateResult === undefined ? { draftId: id } : options.updateResult;
       },
+      async deleteDraft() {},
     };
   };
   return { factory, calls };
@@ -727,5 +730,33 @@ describe("auto-draft in classifyThreadHandler", () => {
     })({ threadId: s.thread.id, messageId: s.m1.id }, ctx);
     expect(enqueued).toHaveLength(0);
     expect(await db.select().from(replyDrafts)).toHaveLength(0);
+  });
+
+  it("skips auto-draft silently when the user is at the hourly draft limit", async () => {
+    const { db } = handle;
+    const s = await seed();
+    await setAutoDraft(db, s.user.id, s.account.id, true);
+    await db.insert(aiUsageEvents).values(
+      Array.from({ length: AI_HOURLY_LIMITS.draft }, () => ({
+        userId: s.user.id,
+        mailAccountId: null,
+        task: "draft" as const,
+        aiProvider: "anthropic" as const,
+        model: "claude-opus-5-5",
+        inputTokens: 1,
+        outputTokens: 1,
+      })),
+    );
+    const { queue, enqueued } = fakeQueue();
+    await classifyThreadHandler({
+      db,
+      encryptor,
+      ai: createFakeAiProvider(needsReply),
+      logger,
+      queue,
+    })({ threadId: s.thread.id, messageId: s.m1.id }, ctx);
+    expect(enqueued).toHaveLength(0);
+    expect(await db.select().from(replyDrafts)).toHaveLength(0); // no failed row either
+    expect(await db.select().from(threadInsights)).toHaveLength(1); // classification still stored
   });
 });

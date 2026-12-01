@@ -1,6 +1,6 @@
 import type { MailProviderId } from "@replywise/core";
 import { and, count, eq, gte, inArray, isNull, lt, lte, or, type SQL, sql } from "drizzle-orm";
-import type { DbExecutor } from "../client";
+import type { Db, DbExecutor } from "../client";
 import { replyDrafts } from "../schema/ai";
 import { mailAccounts, threads } from "../schema/mail";
 import { SAVE_STALE_MS } from "./generation";
@@ -48,47 +48,68 @@ export interface FailedSendRow {
 }
 
 /**
+ * The rows that count against SEND_RATE_LIMIT: the user's sends in the last hour plus everything
+ * scheduled or sending. The one definition for `countRecentSends` and the atomic check in
+ * `scheduleSend`; it names `reply_drafts` columns, so it runs where that table is in scope.
+ */
+function recentSendsWhere(userId: string, now: Date): SQL {
+  const windowStart = new Date(now.getTime() - SEND_RATE_WINDOW_MS).toISOString();
+  return sql`${replyDrafts.userId} = ${userId} and (${replyDrafts.sentAt} >= ${windowStart}::timestamptz or ${replyDrafts.status} in ('scheduled', 'sending'))`;
+}
+
+/**
  * generated|edited|saved (or send_failed with a resendable code) → scheduled. Refused while a
- * non-stale save to Gmail is in flight and for non-Gmail mailboxes. Enqueue only on true.
+ * non-stale save to Gmail is in flight, for non-Gmail mailboxes, and when the user already has
+ * SEND_RATE_LIMIT sends in the window (spec M7a §5). Enqueue only on true.
  * `expectedCiphertext` is the body the caller checked against the confirmation: encryption is
  * randomised, so any re-save since then changes the bytes and the update does not apply.
+ *
+ * The limit is a subquery condition of the update. Under READ COMMITTED that alone would not see
+ * another tab's uncommitted schedule, so a per-user transaction advisory lock serializes the
+ * user's confirms first; the update then runs on a snapshot taken after the lock.
  */
 export async function scheduleSend(
-  db: DbExecutor,
+  db: Db,
   userId: string,
   draftId: string,
   expectedCiphertext: Buffer,
   sendAt: Date,
   now: Date,
 ): Promise<boolean> {
-  const rows = await db
-    .update(replyDrafts)
-    .set({ status: "scheduled", sendAt, error: null, updatedAt: now })
-    .where(
-      and(
-        eq(replyDrafts.id, draftId),
-        eq(replyDrafts.userId, userId),
-        eq(replyDrafts.bodyCiphertext, expectedCiphertext),
-        or(
-          inArray(replyDrafts.status, [...SENDABLE]),
-          and(
-            eq(replyDrafts.status, "send_failed"),
-            inArray(replyDrafts.error, [...RESENDABLE_FAILURES]),
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`send_rate:${userId}`}))`);
+    const rows = await tx
+      .update(replyDrafts)
+      .set({ status: "scheduled", sendAt, error: null, updatedAt: now })
+      .where(
+        and(
+          eq(replyDrafts.id, draftId),
+          eq(replyDrafts.userId, userId),
+          eq(replyDrafts.bodyCiphertext, expectedCiphertext),
+          or(
+            inArray(replyDrafts.status, [...SENDABLE]),
+            and(
+              eq(replyDrafts.status, "send_failed"),
+              inArray(replyDrafts.error, [...RESENDABLE_FAILURES]),
+            ),
           ),
+          or(
+            isNull(replyDrafts.saveRequestedAt),
+            lt(replyDrafts.saveRequestedAt, new Date(now.getTime() - SAVE_STALE_MS)),
+          ),
+          sql`exists (
+            select 1 from ${threads} t
+            join ${mailAccounts} ma on ma.id = t.mail_account_id
+            where t.id = ${replyDrafts.threadId} and ma.user_id = ${userId} and ma.provider = 'gmail'
+          )`,
+          // The inner reply_drafts shadows the table being updated; the draft being scheduled is
+          // not yet in the window (it is not sent, scheduled or sending).
+          sql`(select count(*) from ${replyDrafts} where ${recentSendsWhere(userId, now)}) < ${SEND_RATE_LIMIT}`,
         ),
-        or(
-          isNull(replyDrafts.saveRequestedAt),
-          lt(replyDrafts.saveRequestedAt, new Date(now.getTime() - SAVE_STALE_MS)),
-        ),
-        sql`exists (
-          select 1 from ${threads} t
-          join ${mailAccounts} ma on ma.id = t.mail_account_id
-          where t.id = ${replyDrafts.threadId} and ma.user_id = ${userId} and ma.provider = 'gmail'
-        )`,
-      ),
-    )
-    .returning({ id: replyDrafts.id });
-  return rows.length > 0;
+      )
+      .returning({ id: replyDrafts.id });
+    return rows.length > 0;
+  });
 }
 
 /**
@@ -164,14 +185,15 @@ export async function clearSendAttempted(db: DbExecutor, draftId: string): Promi
 
 /**
  * Worker-only. Keeps the Gmail draft id so a retry updates that draft instead of adding one.
- * A no-op once the send was attempted: the draft being sent must never be repointed.
+ * Refused (false) once the send was attempted or the row left `sending`: the draft being sent
+ * must never be repointed, and the caller then owns a Gmail draft no row points to.
  */
 export async function recordSendDraftId(
   db: DbExecutor,
   draftId: string,
   providerDraftId: string,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const rows = await db
     .update(replyDrafts)
     .set({ providerDraftId })
     .where(
@@ -180,7 +202,9 @@ export async function recordSendDraftId(
         eq(replyDrafts.status, "sending"),
         isNull(replyDrafts.error),
       ),
-    );
+    )
+    .returning({ id: replyDrafts.id });
+  return rows.length > 0;
 }
 
 /** Worker-only. sending → sent. */
@@ -276,15 +300,7 @@ export async function countRecentSends(db: DbExecutor, userId: string, now: Date
   const [row] = await db
     .select({ n: count() })
     .from(replyDrafts)
-    .where(
-      and(
-        eq(replyDrafts.userId, userId),
-        or(
-          gte(replyDrafts.sentAt, new Date(now.getTime() - SEND_RATE_WINDOW_MS)),
-          inArray(replyDrafts.status, ["scheduled", "sending"]),
-        ),
-      ),
-    );
+    .where(recentSendsWhere(userId, now));
   return row?.n ?? 0;
 }
 

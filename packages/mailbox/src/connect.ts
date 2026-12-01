@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { MailProviderId } from "@replywise/core";
 import { aad } from "@replywise/crypto";
-import { consumeOAuthState, insertAuditLog, insertOAuthState, mailAccounts } from "@replywise/db";
+import {
+  consumeOAuthState,
+  deleteOAuthState,
+  insertAuditLog,
+  insertOAuthState,
+  mailAccounts,
+} from "@replywise/db";
 import {
   codeChallengeS256,
   hashState,
@@ -12,7 +18,7 @@ import {
 } from "@replywise/mail";
 import { and, eq } from "drizzle-orm";
 import { clock, type MailboxDeps, type RequestContext } from "./deps";
-import { ConnectError } from "./errors";
+import { ConnectError, type ConnectFailure } from "./errors";
 import { encryptTokens } from "./tokens-codec";
 
 export const MAILBOXES_PATH = "/settings/mailboxes";
@@ -22,6 +28,56 @@ function providerFor(deps: MailboxDeps, id: MailProviderId): MailOAuthProvider {
   const provider = deps.providers[id];
   if (!provider) throw new ConnectError("not_configured");
   return provider;
+}
+
+/** Revokes a grant this flow obtained but cannot use. Best effort: returns the error class. */
+async function revokeFreshGrant(
+  provider: MailOAuthProvider,
+  grant: TokenGrant,
+): Promise<string | null> {
+  try {
+    await provider.revoke(grant.tokens);
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.name : "unknown";
+  }
+}
+
+function failedAfterGrant(
+  reason: ConnectFailure,
+  revokeError: string | null,
+  detail?: string,
+): ConnectError {
+  const failure = new ConnectError(reason, detail);
+  failure.revokeError = revokeError;
+  return failure;
+}
+
+const MAILBOX_UNIQUE_INDEX = "mail_accounts_user_provider_email_uq";
+
+/**
+ * A 23505 on the mailbox unique index only (a concurrent first connect won the insert). postgres.js
+ * sets code and constraint_name on its error; Drizzle wraps it as `cause`. Any other unique
+ * violation is an ordinary failure and revokes.
+ */
+export function isMailboxUniqueViolation(error: unknown): boolean {
+  const matches = (value: unknown) => {
+    if (!value || typeof value !== "object") return false;
+    const { code, constraint_name } = value as { code?: unknown; constraint_name?: unknown };
+    return code === "23505" && constraint_name === MAILBOX_UNIQUE_INDEX;
+  };
+  return matches(error) || (error instanceof Error && matches(error.cause));
+}
+
+/**
+ * The provider ended the flow with an error (e.g. access_denied): consume the state now instead
+ * of waiting for the hourly purge (spec M7a §3.3). Only the user's own state is deleted.
+ */
+export async function abandonConnect(
+  deps: Pick<MailboxDeps, "db">,
+  input: { userId: string; state: string },
+): Promise<void> {
+  await deleteOAuthState(deps.db, hashState(input.state), input.userId);
 }
 
 /** Creates a single-use state and returns the provider's authorization URL. */
@@ -93,17 +149,47 @@ export async function completeConnect(
 
   const missing = missingScopes(grant.grantedScopes, provider.requiredScopes);
   if (missing.length > 0) {
-    await provider.revoke(grant.tokens).catch(() => undefined);
-    throw new ConnectError("missing_scopes", missing.join(" "));
+    throw failedAfterGrant(
+      "missing_scopes",
+      await revokeFreshGrant(provider, grant),
+      missing.join(" "),
+    );
   }
 
   let profile: Awaited<ReturnType<MailOAuthProvider["getProfile"]>>;
   try {
     profile = await provider.getProfile(grant.tokens.accessToken);
   } catch (error) {
-    throw new ConnectError("provider_error", error instanceof Error ? error.name : undefined);
+    throw failedAfterGrant(
+      "provider_error",
+      await revokeFreshGrant(provider, grant),
+      error instanceof Error ? error.name : undefined,
+    );
   }
 
+  try {
+    return await storeMailbox(deps, input, grant, profile);
+  } catch (error) {
+    if (isMailboxUniqueViolation(error)) {
+      // A concurrent first connect of this mailbox won the insert. Google revocation is per
+      // user+client, so revoking this grant would also revoke the winner's tokens: keep it.
+      throw new ConnectError("already_connected");
+    }
+    throw failedAfterGrant(
+      "provider_error",
+      await revokeFreshGrant(provider, grant),
+      error instanceof Error ? error.name : undefined,
+    );
+  }
+}
+
+/** Inserts or reconnects the mailbox row and audits it, in one transaction. */
+async function storeMailbox(
+  deps: MailboxDeps,
+  input: CompleteConnectInput,
+  grant: TokenGrant,
+  profile: Awaited<ReturnType<MailOAuthProvider["getProfile"]>>,
+): Promise<{ mailAccountId: string; emailAddress: string; reconnected: boolean }> {
   return deps.db.transaction(async (tx) => {
     const [existing] = await tx
       .select({ id: mailAccounts.id })

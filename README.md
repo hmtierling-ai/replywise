@@ -21,8 +21,21 @@ pnpm dev               # web on http://localhost:3000 + worker
 ```bash
 pnpm lint && pnpm typecheck && pnpm test   # no infrastructure needed
 pnpm test:int                              # needs docker compose up
-pnpm --filter @replywise/web e2e           # needs docker compose up + migrated dev DB
+pnpm --filter @replywise/web e2e --workers=1   # needs docker compose up; uses replywise_test + Redis db 1
 ```
+
+`pnpm test:int` and e2e both use the `replywise_test` database: run them one after the other, never at the same time. Before the server starts, Playwright's webServer command runs `pnpm --filter @replywise/db e2e:prepare` (creates `replywise_test` when missing and migrates it) and then flushes Redis database 1 (and only 1: no worker runs during e2e, so its jobs would otherwise pile up). Playwright always starts its own production server: a server already on :3000 is never reused.
+
+Locally, the webServer command builds the app first (`pnpm build`, about 15 minutes on an 8 GB machine; the server start timeout is 20 minutes). To re-run e2e without rebuilding, build once yourself and set `E2E_SKIP_BUILD=1`:
+
+```bash
+pnpm --filter @replywise/web build
+E2E_SKIP_BUILD=1 pnpm --filter @replywise/web e2e --workers=1   # starts the existing build
+```
+
+Rebuild after every code change: with `E2E_SKIP_BUILD=1` the tests run against whatever build is on disk.
+
+Old e2e accounts in the dev database (every e2e user is `…@example.com`) can be listed with `pnpm --filter @replywise/db cleanup:e2e` (dry run: prints counts, deletes nothing). `pnpm --filter @replywise/db cleanup:e2e --apply` **deletes data from the dev database** (those users and their audit rows): check the dry-run counts first.
 
 ## Deployment
 
@@ -34,7 +47,7 @@ Two images, one Postgres (≥16), one Redis:
 | worker | `docker build -f apps/worker/Dockerfile .` | `node apps/worker/dist/index.js` |
 
 Release step before starting new versions: `node apps/worker/dist/migrate.js` (worker image).
-Required env: see `.env.example`. In production `LOCAL_KEKS` is replaced by a KMS key provider (milestone M6).
+Required env: see `.env.example`. In production `LOCAL_KEKS` is replaced by a KMS key provider (milestone M7b). Set `CLIENT_IP_HEADER` to the header your proxy overwrites with the client IP (confirmed per host in M7b).
 
 ## Connecting mailboxes in development
 
@@ -110,3 +123,11 @@ Open a thread and click **Summarize** for a short AI summary, or choose a tone, 
 - **Search.** Press `/` (or use the box above the list) to search subjects, senders and previews of everything synced. **Search all of Gmail** runs your query (Gmail syntax) against the mailbox and lets you **Import** an older thread; it is limited to 30 requests per minute per user, shared by searches and imports. Message bodies are not searched locally.
 
 No new Google scope is needed: `gmail.compose` already allows sending drafts.
+
+## Limits and hardening (M7a)
+
+- **AI limits per user and hour:** 30 summaries, 30 reply drafts (clicks plus auto-draft) and 300 classifications, counted from recorded usage plus requests still running. Over the limit, Summarize and Generate say "Hourly limit for this action reached — try again later" and nothing is charged; auto-draft and the classification scan simply wait for the window to free.
+- **Content Security Policy:** every page gets a fresh nonce; scripts run only with it (`'strict-dynamic'`, no `'unsafe-inline'`). Because of the nonce, every page renders per request.
+- **Client IP:** only the header named by `CLIENT_IP_HEADER` is trusted (Better Auth's rate limiter and the audit log). Unset locally, so no IP is read from headers; `x-forwarded-for` is never trusted on its own.
+- **Background jobs:** if Redis does not take a job within 5 seconds, the action says "Background service unavailable — try again". AI actions (summary, reply draft) leave nothing pending. A send whose enqueue fails is undone; when it cannot be undone (the undo fails, or the worker already claimed the send), the action says the email may still be sent.
+- **Logs:** the web app logs with pino like the worker: ids, fixed codes and error class names only.

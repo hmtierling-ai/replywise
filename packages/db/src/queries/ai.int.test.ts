@@ -1,4 +1,4 @@
-import { deriveCategory } from "@replywise/core";
+import { AI_HOURLY_LIMITS, deriveCategory } from "@replywise/core";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../client";
 import { aiUsageEvents } from "../schema/ai";
@@ -145,6 +145,7 @@ describe("listThreadsPendingClassification", () => {
     expect(await listThreadsPendingClassification(db, since)).toEqual([
       {
         threadId: fresh.thread.id,
+        userId: alice.id,
         latestMessageId: fresh.message.id,
         credentialVersion: expect.any(Number),
       },
@@ -168,6 +169,7 @@ describe("listThreadsPendingClassification", () => {
     expect(await listThreadsPendingClassification(db, since)).toEqual([
       {
         threadId: fresh.thread.id,
+        userId: alice.id,
         latestMessageId: reply.id,
         credentialVersion: expect.any(Number),
       },
@@ -221,7 +223,12 @@ describe("listThreadsPendingClassification branches", () => {
       sentAt: new Date(now.getTime() - DAY),
     });
     expect(await listThreadsPendingClassification(db, since)).toEqual([
-      { threadId: replied.id, latestMessageId: latest.id, credentialVersion: expect.any(Number) },
+      {
+        threadId: replied.id,
+        userId: alice.id,
+        latestMessageId: latest.id,
+        credentialVersion: expect.any(Number),
+      },
     ]);
   });
 
@@ -256,6 +263,7 @@ describe("listThreadsPendingClassification branches", () => {
     expect(await listThreadsPendingClassification(db, since)).toEqual([
       {
         threadId: a.thread.id,
+        userId: alice.id,
         latestMessageId: a.message.id,
         credentialVersion: expect.any(Number),
       },
@@ -270,6 +278,7 @@ describe("listThreadsPendingClassification branches", () => {
     expect(await listThreadsPendingClassification(db, since)).toEqual([
       {
         threadId: a.thread.id,
+        userId: alice.id,
         latestMessageId: a.message.id,
         credentialVersion: expect.any(Number),
       },
@@ -501,5 +510,40 @@ describe("insights, classification source and usage", () => {
       outputTokens: 5,
       cacheReadTokens: 1,
     });
+  });
+});
+
+describe("listThreadsPendingClassification and the hourly limit", () => {
+  it("drops users at the classify limit inside the scan so they cannot starve others", async () => {
+    const alice = await insertUser(db);
+    const bob = await insertUser(db);
+    const aliceBox = await insertMailAccount(db, alice.id);
+    const bobBox = await insertMailAccount(db, bob.id);
+    await validKey(alice.id);
+    await validKey(bob.id);
+    // Scan limit 3 stands in for the production limit of 200.
+    // Alice has more pending threads than the scan limit, all newer than Bob's.
+    for (let i = 0; i < 5; i++) {
+      await inboxThread(aliceBox.id, new Date(now.getTime() - (i + 1) * 60_000));
+    }
+    const b = await inboxThread(bobBox.id, new Date(now.getTime() - DAY));
+    const usageRows = (createdAt: Date) =>
+      Array.from({ length: AI_HOURLY_LIMITS.classify }, () => ({
+        userId: alice.id,
+        mailAccountId: null,
+        task: "classify" as const,
+        aiProvider: "anthropic" as const,
+        model: "claude-opus-5-5",
+        inputTokens: 1,
+        outputTokens: 1,
+        createdAt,
+      }));
+    await db.insert(aiUsageEvents).values(usageRows(new Date(now.getTime() - 10 * 60_000)));
+    const rows = await listThreadsPendingClassification(db, since, 3, now);
+    expect(rows.map((r) => r.threadId)).toEqual([b.thread.id]);
+    // Usage older than the rolling hour no longer counts.
+    await db.delete(aiUsageEvents);
+    await db.insert(aiUsageEvents).values(usageRows(new Date(now.getTime() - 61 * 60_000)));
+    expect(await listThreadsPendingClassification(db, since, 3, now)).toHaveLength(3);
   });
 });

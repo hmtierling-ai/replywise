@@ -1,4 +1,5 @@
 import {
+  AI_HOURLY_LIMITS,
   type AiProviderId,
   type AiTask,
   DEFAULT_AI_MODELS,
@@ -9,6 +10,7 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import type { DbExecutor } from "../client";
 import { aiCredentials, aiUsageEvents, threadInsights, userPreferences } from "../schema/ai";
 import { mailAccounts, messages, threads } from "../schema/mail";
+import { recentAiUsageSql } from "./ai-limits";
 import { otherThreadSql } from "./threads";
 
 type CredentialStatus = "unverified" | "valid" | "invalid";
@@ -273,19 +275,25 @@ export async function summarizeAiUsage(
 /**
  * Inbox threads whose last message is at or after `since`, whose newest message is not from the
  * user, that are not Other (spec M6 §4), that are not yet classified through that message, and whose owner has a valid key on an
- * active mailbox. Newest first.
+ * active mailbox. Newest first. Each row names the owner, so the scan can apply the per-user limit
+ * (spec M7a §2). Owners already at the hourly classify limit at `now` are dropped here, before the
+ * row limit, so a limited user's backlog cannot crowd out other users' threads.
  */
 export async function listThreadsPendingClassification(
   db: DbExecutor,
   since: Date,
   limit = 200,
-): Promise<Array<{ threadId: string; latestMessageId: string; credentialVersion: number }>> {
+  now: Date = new Date(),
+): Promise<
+  Array<{ threadId: string; userId: string; latestMessageId: string; credentialVersion: number }>
+> {
   const rows = await db.execute<{
     thread_id: string;
+    user_id: string;
     latest_message_id: string;
     credential_version: string;
   }>(sql`
-    select t.id as thread_id, latest.id as latest_message_id,
+    select t.id as thread_id, ma.user_id as user_id, latest.id as latest_message_id,
       (extract(epoch from c.updated_at) * 1000)::bigint as credential_version
     from ${threads} t
     join ${mailAccounts} ma on ma.id = t.mail_account_id and ma.status = 'active'
@@ -304,11 +312,13 @@ export async function listThreadsPendingClassification(
       and not ${otherThreadSql(sql`t.id`, sql`t.provider_labels`)}
       and latest.is_from_user = false
       and (ti.thread_id is null or ti.classified_through_message_id <> latest.id)
+      and ${recentAiUsageSql(sql`ma.user_id`, "classify", now)} < ${AI_HOURLY_LIMITS.classify}
     order by t.last_message_at desc
     limit ${limit}
   `);
   return [...rows].map((r) => ({
     threadId: r.thread_id,
+    userId: r.user_id,
     latestMessageId: r.latest_message_id,
     credentialVersion: Number(r.credential_version),
   }));

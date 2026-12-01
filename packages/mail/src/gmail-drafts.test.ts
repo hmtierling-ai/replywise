@@ -27,6 +27,32 @@ function fakeFetch(status: number, responseBody: unknown = {}) {
 const input = { raw: "cmF3", threadId: "t1" };
 
 describe("createGmailDraftsApi", () => {
+  it("deletes a draft with DELETE and no body", async () => {
+    const calls: Array<{ method: string | undefined; url: string; body: unknown }> = [];
+    const fetchImpl: FetchLike = async (url, init) => {
+      calls.push({ method: init?.method, url: String(url), body: init?.body });
+      return new Response(null, { status: 204 });
+    };
+    const api = createGmailDraftsApi("tok", { fetch: fetchImpl });
+    await expect(api.deleteDraft("d/1")).resolves.toBeUndefined();
+    expect(calls).toEqual([
+      {
+        method: "DELETE",
+        url: "https://gmail.googleapis.com/gmail/v1/users/me/drafts/d%2F1",
+        body: undefined,
+      },
+    ]);
+  });
+
+  it("treats a missing draft as deleted and rethrows other delete failures", async () => {
+    await expect(
+      createGmailDraftsApi("tok", { fetch: fakeFetch(404).fetchImpl }).deleteDraft("d1"),
+    ).resolves.toBeUndefined();
+    await expect(
+      createGmailDraftsApi("tok", { fetch: fakeFetch(500).fetchImpl }).deleteDraft("d1"),
+    ).rejects.toBeInstanceOf(ProviderHttpError);
+  });
+
   it("creates a draft with POST", async () => {
     const { calls, fetchImpl } = fakeFetch(200, { id: "d1" });
     const api = createGmailDraftsApi("tok", { fetch: fetchImpl });

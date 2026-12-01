@@ -25,4 +25,11 @@ describe("gmailSearchErrorCode", () => {
       expect(GMAIL_SEARCH_ERRORS[code]).toBeTruthy();
     }
   });
+
+  it("treats a mailbox without usable tokens like one that needs reconnecting", () => {
+    const notReady = Object.assign(new Error("Mailbox x has no usable tokens"), {
+      name: "MailboxNotReadyError",
+    });
+    expect(gmailSearchErrorCode(notReady)).toBe("needs_reauth");
+  });
 });

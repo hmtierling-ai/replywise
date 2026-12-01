@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { flashFromSearchParams } from "./mailbox-messages";
+import { flashFromSearchParams, notConfiguredText, reauthExplanation } from "./mailbox-messages";
 
 describe("flashFromSearchParams", () => {
+  it("tells the user a mailbox connected twice at once is ready", () => {
+    expect(flashFromSearchParams({ error: "already_connected" })).toEqual({
+      tone: "info",
+      message:
+        "This mailbox was already connected by another sign-in that finished first. It is ready to use.",
+    });
+  });
+
   it("returns nothing without a known flag", () => {
     expect(flashFromSearchParams({})).toBeNull();
     expect(flashFromSearchParams({ connected: "yahoo" })).toBeNull();
@@ -61,5 +69,22 @@ describe("flashFromSearchParams", () => {
 
   it("uses the first value when a parameter repeats", () => {
     expect(flashFromSearchParams({ connected: ["outlook", "gmail"] })?.message).toMatch(/^Outlook/);
+  });
+});
+
+describe("mailbox settings explanations", () => {
+  it("says why a connect button is disabled", () => {
+    expect(notConfiguredText("outlook")).toBe(
+      "Outlook isn't set up on this server yet (its OAuth client ID and secret are missing).",
+    );
+  });
+
+  it("explains a mailbox that needs reauthorisation and what to do", () => {
+    expect(reauthExplanation("gmail", true)).toBe(
+      "Gmail stopped accepting Replywise's access (it was revoked or expired), so this mailbox is not syncing. Click Reconnect and sign in again to resume.",
+    );
+    expect(reauthExplanation("outlook", false)).toBe(
+      "Outlook stopped accepting Replywise's access (it was revoked or expired), so this mailbox is not syncing. Reconnecting needs Outlook to be set up on this server first.",
+    );
   });
 });

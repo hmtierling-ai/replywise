@@ -1,10 +1,13 @@
+import { randomUUID } from "node:crypto";
+
 /** Minimal Redis surface the limiter needs (injectable for tests). */
 export interface LimiterStore {
-  /** SET key NX with a TTL; true when this call created the key. */
-  setIfAbsent(key: string, ttlMs: number): Promise<boolean>;
+  /** SET key value NX with a TTL; true when this call created the key. */
+  setIfAbsent(key: string, value: string, ttlMs: number): Promise<boolean>;
   /** INCR with a TTL; returns the new value. */
   increment(key: string, ttlMs: number): Promise<number>;
-  remove(key: string): Promise<void>;
+  /** Deletes the key only while it still holds `value` (atomic compare-and-delete). */
+  removeIfEquals(key: string, value: string): Promise<boolean>;
 }
 
 export const GMAIL_SEARCHES_PER_MINUTE = 30;
@@ -25,25 +28,33 @@ export async function countGmailRequest(
   return count <= GMAIL_SEARCHES_PER_MINUTE;
 }
 
-/** One in-flight Gmail search per user and at most 30 per minute (spec M6 §5.2). */
+/**
+ * One in-flight Gmail search per user and at most 30 per minute (spec M6 §5.2). The lock holds a
+ * random owner token and is released by compare-and-delete (spec M7a §5), so a search that
+ * outlived its lock never frees the lock of the search that took over.
+ */
 export async function acquireGmailSearchSlot(
   store: LimiterStore,
   userId: string,
   now: number,
+  token: string = randomUUID(),
 ): Promise<GmailSearchSlot> {
   const lock = `rw:gmail-search:lock:${userId}`;
-  if (!(await store.setIfAbsent(lock, GMAIL_SEARCH_LOCK_MS))) return { ok: false };
+  if (!(await store.setIfAbsent(lock, token, GMAIL_SEARCH_LOCK_MS))) return { ok: false };
+  const release = async () => {
+    await store.removeIfEquals(lock, token);
+  };
   let allowed: boolean;
   try {
     allowed = await countGmailRequest(store, userId, now);
   } catch (error) {
     // The count failed closed; do not also lock the user out for GMAIL_SEARCH_LOCK_MS.
-    await store.remove(lock).catch(() => undefined);
+    await release().catch(() => undefined);
     throw error;
   }
   if (!allowed) {
-    await store.remove(lock);
+    await release();
     return { ok: false };
   }
-  return { ok: true, release: () => store.remove(lock) };
+  return { ok: true, release };
 }

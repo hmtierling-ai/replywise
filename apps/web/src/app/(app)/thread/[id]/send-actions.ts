@@ -20,6 +20,8 @@ import { getEncryptor } from "@/lib/crypto";
 import { getDb } from "@/lib/db";
 import { normalizeBody } from "@/lib/draft-body";
 import type { SendActionErrorCode } from "@/lib/draft-messages";
+import { errorFields } from "@/lib/log-fields";
+import { getLogger } from "@/lib/logger";
 import { requestContext } from "@/lib/mailbox";
 import { getQueue } from "@/lib/queue";
 
@@ -71,16 +73,17 @@ export async function scheduleSendAction(input: {
   }
   if (stored !== normalizeBody(input.expectedBody)) return fail("draft_changed");
   const now = new Date();
-  if ((await countRecentSends(db, user.id, now)) >= SEND_RATE_LIMIT) {
-    return fail("send_rate_limited");
-  }
   const sendAt = new Date(now.getTime() + SEND_DELAY_MS);
   // Only the ciphertext checked above may be scheduled: a save from another tab in between
-  // changes it, and the conditional update then does not apply.
+  // changes it, and the conditional update then does not apply. The hourly limit is part of the
+  // same update, so two tabs confirming at once cannot exceed it (spec M7a §5).
   if (!(await scheduleSend(db, user.id, draftId, draft.bodyCiphertext, sendAt, now))) {
     const current = await getDraftForUser(db, user.id, draftId);
     if (current && !current.bodyCiphertext.equals(draft.bodyCiphertext)) {
       return fail("draft_changed");
+    }
+    if ((await countRecentSends(db, user.id, now)) >= SEND_RATE_LIMIT) {
+      return fail("send_rate_limited");
     }
     return fail("not_sendable");
   }
@@ -90,15 +93,20 @@ export async function scheduleSendAction(input: {
       { draftId },
       { jobId: sendJobId(draftId, sendAt), delayMs: SEND_DELAY_MS },
     );
-  } catch {
+  } catch (error) {
+    getLogger().warn({ draftId, error: errorFields(error) }, "send not enqueued");
     // Without a job only the stuck-send scan would start it; give the draft back instead.
+    let undone: Awaited<ReturnType<typeof undoSend>>;
     try {
-      await undoSend(db, user.id, draftId, now);
+      undone = await undoSend(db, user.id, draftId, now);
     } catch {
       // The row stays scheduled and recovery may still send it: the user must reload to undo.
       return fail("send_still_scheduled");
     }
-    return fail("internal");
+    // Null: the row already left `scheduled` (a timed-out add landed and the worker claimed it),
+    // so "Nothing was sent" would be false.
+    if (!undone) return fail("send_still_scheduled");
+    return fail("queue_unavailable");
   }
   await audit(user.id, "draft.send_scheduled", {
     draftId,
@@ -122,6 +130,7 @@ export async function undoSendAction(input: { draftId: string }): Promise<SendAc
   if (!undone) return fail("too_late");
   if (undone.sendAt) {
     // Best effort only: a leftover (or locked) job is a no-op once the draft left `scheduled`.
+    // getQueue() bounds removeJob to ENQUEUE_TIMEOUT_MS, so a hung Redis cannot stall the undo.
     try {
       await getQueue().removeJob("send", sendJobId(draftId, undone.sendAt));
     } catch {

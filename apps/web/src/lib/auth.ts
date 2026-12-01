@@ -7,9 +7,13 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "./db";
 import { getEnv } from "./env";
+import { getLogger } from "./logger";
+import { betterAuthIpHeaders, warnIfSharedLoginBucket } from "./request-context";
 
 function createAuth() {
   const env = getEnv();
+  // Once per process: getAuth() caches the instance.
+  warnIfSharedLoginBucket(env, getLogger());
   const google =
     env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
       ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
@@ -32,7 +36,11 @@ function createAuth() {
     socialProviders: google,
     session: { expiresIn: 60 * 60 * 24 * 14, updateAge: 60 * 60 * 24 },
     rateLimit: { enabled: true, window: 60, max: 30 },
-    advanced: { useSecureCookies: env.NODE_ENV === "production" },
+    advanced: {
+      useSecureCookies: env.NODE_ENV === "production",
+      // Rate limiting keys on the proxy-set header only, never on x-forwarded-for (spec M7a §3.2).
+      ipAddress: { ipAddressHeaders: betterAuthIpHeaders(env.CLIENT_IP_HEADER) },
+    },
     plugins: [nextCookies()],
   });
 }

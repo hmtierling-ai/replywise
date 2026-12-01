@@ -21,6 +21,14 @@ export const webEnvSchema = baseEnvSchema.extend({
   BETTER_AUTH_SECRET: z.string().min(32),
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  /**
+   * Lowercase name of the one header the hosting proxy always overwrites with the client IP
+   * (spec M7a §3.2), e.g. x-real-ip. Unset (local dev): no IP is read from request headers.
+   */
+  CLIENT_IP_HEADER: z
+    .string()
+    .regex(/^[a-z0-9-]+$/, "expected a lowercase header name")
+    .optional(),
   /** e2e only: a loopback origin standing in for gmail.googleapis.com. Never another host. */
   E2E_FAKE_GMAIL_URL: z
     .url()

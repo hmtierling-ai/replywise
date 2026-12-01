@@ -28,6 +28,7 @@ import {
   reopenFailedSend,
   SEND_ATTEMPTED,
   SEND_DELAY_MS,
+  SEND_RATE_LIMIT,
   scheduleSend,
   undoSend,
 } from "./send";
@@ -200,7 +201,7 @@ describe("writes that must not touch an attempted send", () => {
       providerDraftId: "r-1",
     });
     expect(await failSendBeforeAttempt(db, id, "gmail_unavailable")).toBe(false);
-    await recordSendDraftId(db, id, "r-2");
+    expect(await recordSendDraftId(db, id, "r-2")).toBe(false);
     expect(await getDraftForUser(db, alice.id, id)).toMatchObject({
       status: "sending",
       error: SEND_ATTEMPTED,
@@ -208,7 +209,7 @@ describe("writes that must not touch an attempted send", () => {
     });
 
     const fresh = await draft(alice.id, thread.id, { status: "sending" });
-    await recordSendDraftId(db, fresh, "r-3");
+    expect(await recordSendDraftId(db, fresh, "r-3")).toBe(true);
     expect(await failSendBeforeAttempt(db, fresh, "gmail_reauth")).toBe(true);
     expect(await getDraftForUser(db, alice.id, fresh)).toMatchObject({
       status: "send_failed",
@@ -300,5 +301,41 @@ describe("limits, mailbox lookup and stuck sends", () => {
       status: "send_failed",
       error: "internal",
     });
+  });
+});
+
+describe("atomic send limit", () => {
+  it("refuses to schedule at the hourly limit", async () => {
+    const { alice, thread } = await seed();
+    for (let i = 0; i < SEND_RATE_LIMIT; i++) {
+      await draft(alice.id, thread.id, { status: "sent", sentAt: at(-MIN) });
+    }
+    const id = await draft(alice.id, thread.id);
+    expect(await scheduleSend(db, alice.id, id, BODY, at(SEND_DELAY_MS), NOW)).toBe(false);
+    expect((await getDraftForUser(db, alice.id, id))?.status).toBe("generated");
+  });
+
+  it("never exceeds the limit when two tabs confirm at the same time", async () => {
+    const { alice, thread } = await seed();
+    for (let i = 0; i < SEND_RATE_LIMIT - 1; i++) {
+      await draft(alice.id, thread.id, { status: "sent", sentAt: at(-MIN) });
+    }
+    const a = await draft(alice.id, thread.id);
+    const b = await draft(alice.id, thread.id);
+    const results = await Promise.all([
+      scheduleSend(db, alice.id, a, BODY, at(SEND_DELAY_MS), NOW),
+      scheduleSend(db, alice.id, b, BODY, at(SEND_DELAY_MS), NOW),
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await countRecentSends(db, alice.id, NOW)).toBe(SEND_RATE_LIMIT);
+  });
+
+  it("does not count other users' sends", async () => {
+    const { alice, bob, thread } = await seed();
+    for (let i = 0; i < SEND_RATE_LIMIT; i++) {
+      await draft(bob.id, thread.id, { status: "sent", sentAt: at(-MIN) });
+    }
+    const id = await draft(alice.id, thread.id);
+    expect(await scheduleSend(db, alice.id, id, BODY, at(SEND_DELAY_MS), NOW)).toBe(true);
   });
 });

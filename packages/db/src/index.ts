@@ -1,5 +1,6 @@
 export * from "./client";
 export * from "./queries/ai";
+export * from "./queries/ai-limits";
 export * from "./queries/audit";
 export * from "./queries/generation";
 export * from "./queries/mailboxes";
