@@ -230,6 +230,7 @@ Each milestone gets its own implementation plan and ends in working, tested soft
 | **M7a App hardening** | Per-user AI limits, nonce-based CSP, trusted client-IP header, OAuth callback fixes, bounded enqueue, pino logging in web, M6 follow-ups, e2e on a separate test database. Spec: `docs/superpowers/specs/2026-11-30-m7a-app-hardening-design.md`. |
 | **M7b Production (Railway)** | Railway deployment of the web and worker images with managed Postgres/Redis, KMS or sealed-variable KEK, error tracking with scrubbing, production redirect URIs. |
 | **M7c Public launch** | Privacy policy, Google verification/CASA and Microsoft publisher verification prep. |
+| **M8 Trash + rule priority** | Move Gmail threads to Trash (single and bulk, Undo; needs `gmail.modify`), rule-based priority by default with AI classification as an opt-in setting. Spec: `docs/superpowers/specs/2026-12-01-m8-trash-and-rule-priority-design.md`. |
 | Post-MVP | Push sync, billing (Stripe), more AI providers, teams. |
 
 ## 11. Folder structure
