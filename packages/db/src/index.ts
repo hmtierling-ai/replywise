@@ -5,6 +5,7 @@ export * from "./queries/audit";
 export * from "./queries/generation";
 export * from "./queries/mailboxes";
 export * from "./queries/maintenance";
+export * from "./queries/rules";
 export * from "./queries/search";
 export * from "./queries/send";
 export * from "./queries/sync";

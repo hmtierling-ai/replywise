@@ -1,5 +1,10 @@
 import { AI_HOURLY_LIMITS } from "@replywise/core";
-import { countAiRequests, type Db, listThreadsPendingClassification } from "@replywise/db";
+import {
+  convergeRuleInsights,
+  countAiRequests,
+  type Db,
+  listThreadsPendingClassification,
+} from "@replywise/db";
 import type { Logger } from "@replywise/observability";
 import type { JobQueue } from "@replywise/queue";
 
@@ -46,5 +51,9 @@ export function enqueueClassificationsHandler(deps: {
     if (pending.length > 0) {
       deps.logger.info({ pending: pending.length, enqueued }, "classifications enqueued");
     }
+    // Users on Rules who still hold AI insights (e.g. from before M8) converge one batch per run,
+    // after the AI scan so a failure here cannot hold classification up. Counts only in logs.
+    const converged = await convergeRuleInsights(deps.db);
+    if (converged.threads > 0) deps.logger.info(converged, "rule insights converged");
   };
 }

@@ -13,6 +13,7 @@ import {
   setPrioritization,
   summarizeAiUsage,
   threadInsights,
+  upsertThreadInsight,
 } from "@replywise/db";
 import {
   insertMailAccount,
@@ -361,6 +362,46 @@ describe("enqueueClassificationsHandler", () => {
     } as unknown as JobQueue;
     await enqueueClassificationsHandler({ db, queue, logger })({}, ctx);
     expect(enqueued).toEqual([]);
+  });
+
+  it("converges AI insights of users on Rules and leaves AI users' insights alone", async () => {
+    const { db } = handle;
+    const { thread, m1 } = await seed();
+    const bob = await insertUser(db, { name: "Bob" });
+    const bobBox = await insertMailAccount(db, bob.id, { emailAddress: "bob@gmail.com" });
+    const bobThread = await insertThread(db, bobBox.id, { providerLabels: ["INBOX"] });
+    const bobMsg = await insertMessage(db, bobThread.id, bobBox.id, {
+      fromAddress: { name: "Client", address: "client@example.com" },
+      toAddresses: [{ name: null, address: "bob@gmail.com" }],
+    });
+    await setPrioritization(db, bob.id, "rules");
+    const ai = {
+      category: "low_priority" as const,
+      urgency: 1,
+      importance: 1,
+      needsReply: false,
+      reasons: ["Newsletter."],
+      aiProvider: "anthropic" as const,
+      model: "claude-haiku-5-5",
+      promptVersion: "classify-v1",
+    };
+    await upsertThreadInsight(db, {
+      ...ai,
+      threadId: thread.id,
+      classifiedThroughMessageId: m1.id,
+    });
+    await upsertThreadInsight(db, {
+      ...ai,
+      threadId: bobThread.id,
+      classifiedThroughMessageId: bobMsg.id,
+    });
+    const queue = { async enqueue() {} } as unknown as JobQueue;
+    await enqueueClassificationsHandler({ db, queue, logger })({}, ctx);
+    expect(await getThreadInsight(db, bobThread.id)).toMatchObject({
+      source: "rules",
+      classifiedThroughMessageId: bobMsg.id,
+    });
+    expect(await getThreadInsight(db, thread.id)).toMatchObject({ source: "ai" });
   });
 });
 
