@@ -1,3 +1,4 @@
+import { canTrashMailbox } from "@replywise/core";
 import { listMailAccounts, type MailAccountSummary } from "@replywise/db";
 import { Mail } from "lucide-react";
 import { connection } from "next/server";
@@ -9,6 +10,7 @@ import { getDb } from "@/lib/db";
 import { formatSyncStatus } from "@/lib/inbox-format";
 import { configuredMailProviders } from "@/lib/mailbox";
 import { PROVIDER_LABEL, reauthExplanation } from "@/lib/mailbox-messages";
+import { RECONNECT_TO_DELETE } from "@/lib/trash-messages";
 import { ConnectButtons } from "./connect-buttons";
 import { DisconnectButton } from "./disconnect-button";
 
@@ -37,6 +39,12 @@ export async function MailboxList() {
         <ul className="divide-y divide-border rounded-lg border border-border">
           {accounts.map((account) => {
             const status = STATUS[account.status];
+            // Connected before M8: active, but Trash needs gmail.modify (spec M8 §2.1).
+            const needsTrashScope =
+              account.provider === "gmail" &&
+              account.status === "active" &&
+              !canTrashMailbox(account) &&
+              configured.includes("gmail");
             return (
               <li key={account.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <Mail className="size-4 text-muted-foreground" aria-hidden />
@@ -62,6 +70,20 @@ export async function MailboxList() {
                     </Button>
                   </form>
                 ) : null}
+                {needsTrashScope ? (
+                  <form action={connectMailboxAction}>
+                    <input type="hidden" name="provider" value="gmail" />
+                    <input type="hidden" name="loginHint" value={account.emailAddress} />
+                    <Button
+                      type="submit"
+                      size="sm"
+                      variant="outline"
+                      aria-describedby={`trash-scope-${account.id}`}
+                    >
+                      Reconnect
+                    </Button>
+                  </form>
+                ) : null}
                 <DisconnectButton mailAccountId={account.id} email={account.emailAddress} />
                 {account.status === "needs_reauth" ? (
                   <p
@@ -69,6 +91,15 @@ export async function MailboxList() {
                     className="basis-full pl-7 text-xs text-destructive"
                   >
                     {reauthExplanation(account.provider, configured.includes(account.provider))}
+                  </p>
+                ) : null}
+                {needsTrashScope ? (
+                  <p
+                    id={`trash-scope-${account.id}`}
+                    className="basis-full pl-7 text-xs text-muted-foreground"
+                  >
+                    {RECONNECT_TO_DELETE}: Replywise now asks Google for permission to move
+                    conversations to Trash (never to delete them permanently).
                   </p>
                 ) : null}
                 {account.provider === "gmail" ? (

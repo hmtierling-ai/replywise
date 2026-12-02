@@ -10,6 +10,7 @@ const summaryColumns = {
   emailAddress: mailAccounts.emailAddress,
   displayName: mailAccounts.displayName,
   status: mailAccounts.status,
+  grantedScopes: mailAccounts.grantedScopes,
   lastSyncedAt: mailAccounts.lastSyncedAt,
   lastError: mailAccounts.lastError,
   createdAt: mailAccounts.createdAt,

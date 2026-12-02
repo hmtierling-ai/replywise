@@ -1,4 +1,4 @@
-import type { EmailAddress, MailProviderId } from "@replywise/core";
+import { canTrashMailbox, type EmailAddress, type MailProviderId } from "@replywise/core";
 import { getThreadForUser } from "@replywise/db";
 import { clock, getValidAccessToken } from "@replywise/mailbox";
 import { decryptBody, type MessageBody } from "./body-codec";
@@ -20,7 +20,8 @@ export interface ThreadView {
   id: string;
   subject: string;
   providerThreadId: string;
-  mailbox: { provider: MailProviderId; emailAddress: string };
+  /** canTrash: a Gmail mailbox whose grant includes gmail.modify (spec M8 §2.1). */
+  mailbox: { provider: MailProviderId; emailAddress: string; canTrash: boolean };
   messages: ThreadViewMessage[];
   /** True when some bodies were missing and could not be refetched from the provider. */
   bodiesUnavailable: boolean;
@@ -81,7 +82,11 @@ export async function loadThreadForUser(
     id: detail.thread.id,
     subject: detail.thread.subject,
     providerThreadId: detail.thread.providerThreadId,
-    mailbox: { provider: detail.mailbox.provider, emailAddress: detail.mailbox.emailAddress },
+    mailbox: {
+      provider: detail.mailbox.provider,
+      emailAddress: detail.mailbox.emailAddress,
+      canTrash: canTrashMailbox(detail.mailbox),
+    },
     messages,
     bodiesUnavailable,
   };

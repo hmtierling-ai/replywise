@@ -178,6 +178,7 @@ export interface ThreadDetail {
     id: string;
     provider: MailProviderId;
     emailAddress: string;
+    grantedScopes: string[];
     status: "active" | "needs_reauth" | "error";
   };
   messages: Array<typeof messages.$inferSelect>;
@@ -200,6 +201,7 @@ export async function getThreadForUser(
         id: mailAccounts.id,
         provider: mailAccounts.provider,
         emailAddress: mailAccounts.emailAddress,
+        grantedScopes: mailAccounts.grantedScopes,
         status: mailAccounts.status,
       },
     })

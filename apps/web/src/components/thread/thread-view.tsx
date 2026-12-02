@@ -8,6 +8,7 @@ import { InsightPanel } from "@/components/thread/insight-panel";
 import { PendingRefresher } from "@/components/thread/pending-refresher";
 import { type DraftView, ReplyComposer } from "@/components/thread/reply-composer";
 import { SummaryPanel } from "@/components/thread/summary-panel";
+import { DeleteThreadButton } from "@/components/trash/delete-thread-button";
 import { buildEmailDocument, gmailThreadUrl, sanitizeEmailHtml } from "@/lib/email-html";
 import { formatThreadTime } from "@/lib/inbox-format";
 import { EmailFrame } from "./email-frame";
@@ -43,14 +44,17 @@ export function ThreadView({
       <header className="mt-3 flex flex-wrap items-start justify-between gap-3">
         <h1 className="text-xl font-semibold tracking-tight">{view.subject || "(no subject)"}</h1>
         {view.mailbox.provider === "gmail" ? (
-          <a
-            href={gmailThreadUrl(view.mailbox.emailAddress, view.providerThreadId)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-          >
-            Open in Gmail <ExternalLink className="size-3.5" aria-hidden />
-          </a>
+          <div className="flex flex-wrap items-start gap-3">
+            <a
+              href={gmailThreadUrl(view.mailbox.emailAddress, view.providerThreadId)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+            >
+              Open in Gmail <ExternalLink className="size-3.5" aria-hidden />
+            </a>
+            <DeleteThreadButton threadId={view.id} canTrash={view.mailbox.canTrash} />
+          </div>
         ) : null}
       </header>
       {insight ? <InsightPanel insight={insight} /> : null}
