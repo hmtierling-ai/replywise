@@ -14,7 +14,7 @@ import type { DbExecutor } from "../client";
 import { aiCredentials, aiUsageEvents, threadInsights, userPreferences } from "../schema/ai";
 import { mailAccounts, messages, threads } from "../schema/mail";
 import { recentAiUsageSql } from "./ai-limits";
-import { otherThreadSql } from "./threads";
+import { notTrashedSql, otherThreadSql } from "./threads";
 
 type CredentialStatus = "unverified" | "valid" | "invalid";
 
@@ -339,6 +339,7 @@ export async function listThreadsPendingClassification(
     left join ${threadInsights} ti on ti.thread_id = t.id
     where t.last_message_at >= ${since.toISOString()}::timestamptz
       and t.provider_labels @> array['INBOX']::text[]
+      and ${notTrashedSql(sql`t.provider_labels`)}
       and not ${otherThreadSql(sql`t.id`, sql`t.provider_labels`)}
       and latest.is_from_user = false
       and (ti.thread_id is null or ti.source = 'rules' or ti.classified_through_message_id <> latest.id)

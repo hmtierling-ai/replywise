@@ -12,6 +12,13 @@ import {
   resetTestDb,
   setupTestDb,
 } from "../testing";
+import {
+  listThreadsPendingClassification,
+  saveAiCredential,
+  setPrioritization,
+  upsertThreadInsight,
+} from "./ai";
+import { convergeRuleInsights, listRuleCandidates } from "./rules";
 import { searchThreads } from "./search";
 import { listInboxThreads, listSentThreads } from "./threads";
 import { listTrashTargets, setThreadsTrashed } from "./trash";
@@ -119,11 +126,81 @@ describe("setThreadsTrashed", () => {
     expect(await listSentThreads(db, s.alice.id)).toEqual([]);
     expect(await searchThreads(db, s.alice.id, "quarterly")).toEqual([]);
 
-    // A sync may store Gmail's labels with TRASH next to INBOX: still not in the inbox.
+    // One message trashed in Gmail: the thread keeps INBOX next to TRASH and stays visible,
+    // as it does in Gmail.
     await db
       .update(threads)
       .set({ providerLabels: ["INBOX", "TRASH"] })
       .where(eq(threads.id, s.inbox.id));
+    expect((await listInboxThreads(db, s.alice.id)).map((t) => t.id)).toContain(s.inbox.id);
+    expect((await searchThreads(db, s.alice.id, "quarterly")).map((t) => t.id)).toEqual([
+      s.inbox.id,
+    ]);
+
+    // Trashed in Gmail as a whole (TRASH without INBOX): hidden.
+    await db
+      .update(threads)
+      .set({ providerLabels: ["TRASH", "UNREAD"] })
+      .where(eq(threads.id, s.inbox.id));
     expect((await listInboxThreads(db, s.alice.id)).map((t) => t.id)).not.toContain(s.inbox.id);
+    expect(await searchThreads(db, s.alice.id, "quarterly")).toEqual([]);
+  });
+
+  it("untrash leaves threads that are not in Trash alone", async () => {
+    const s = await seed();
+    const archived = await insertThread(db, s.box.id, { providerLabels: ["IMPORTANT"] });
+    await insertMessage(db, archived.id, s.box.id);
+    expect(await setThreadsTrashed(db, s.alice.id, [archived.id, s.inbox.id], false)).toBe(0);
+    expect(await labelsOf(archived.id)).toEqual(["IMPORTANT"]);
+    expect(await labelsOf(s.inbox.id)).toEqual(["INBOX", "UNREAD"]);
+  });
+});
+
+describe("scans", () => {
+  it("skip fully trashed threads and keep partly trashed ones", async () => {
+    const user = await insertUser(db);
+    const box = await insertMailAccount(db, user.id);
+    await saveAiCredential(db, {
+      userId: user.id,
+      keyCiphertext: Buffer.from("ct"),
+      keyHint: "abcd",
+      status: "valid",
+      lastValidatedAt: new Date(),
+    });
+    await setPrioritization(db, user.id, "ai");
+    const make = async (labels: string[]) => {
+      const t = await insertThread(db, box.id, { providerLabels: labels });
+      const m = await insertMessage(db, t.id, box.id);
+      return { id: t.id, messageId: m.id };
+    };
+    const trashed = await make(["TRASH", "UNREAD"]);
+    const partly = await make(["INBOX", "TRASH"]);
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+    expect((await listThreadsPendingClassification(db, since)).map((r) => r.threadId)).toEqual([
+      partly.id,
+    ]);
+    expect(
+      (await listRuleCandidates(db, user.id, { threadIds: null, limit: 10 })).map(
+        (r) => r.threadId,
+      ),
+    ).toEqual([partly.id]);
+
+    await setPrioritization(db, user.id, "rules");
+    for (const t of [trashed, partly]) {
+      await upsertThreadInsight(db, {
+        threadId: t.id,
+        category: "low_priority",
+        urgency: 1,
+        importance: 1,
+        needsReply: false,
+        reasons: ["Newsletter."],
+        classifiedThroughMessageId: t.messageId,
+        aiProvider: "anthropic",
+        model: "claude-haiku-5-5",
+        promptVersion: "classify-v1",
+      });
+    }
+    expect(await convergeRuleInsights(db)).toEqual({ users: 1, threads: 1 });
   });
 });

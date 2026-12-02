@@ -12,7 +12,7 @@ import type { Db, DbExecutor } from "../client";
 import { threadInsights, userPreferences } from "../schema/ai";
 import { mailAccounts, messages, threads } from "../schema/mail";
 import { setPrioritization } from "./ai";
-import { otherThreadSql } from "./threads";
+import { notTrashedSql, otherThreadSql } from "./threads";
 
 /** Threads re-scored when a user switches to Rules, newest first (spec M8 §3.2). */
 export const RULES_RECOMPUTE_LIMIT = 1000;
@@ -74,6 +74,7 @@ export async function listRuleCandidates(
     ) latest
     where ma.user_id = ${userId}
       and t.provider_labels @> array['INBOX']::text[]
+      and ${notTrashedSql(sql`t.provider_labels`)}
       and not ${otherThreadSql(sql`t.id`, sql`t.provider_labels`)}
       and latest.is_from_user = false
       ${only}
@@ -271,6 +272,7 @@ export async function convergeRuleInsights(
     where ti.source = 'ai'
       and coalesce(up.prioritization, 'rules') = 'rules'
       and t.provider_labels @> array['INBOX']::text[]
+      and ${notTrashedSql(sql`t.provider_labels`)}
       and not ${otherThreadSql(sql`t.id`, sql`t.provider_labels`)}
       and latest.is_from_user = false
     order by t.last_message_at desc

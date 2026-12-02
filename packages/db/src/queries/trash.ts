@@ -1,5 +1,5 @@
 import { GMAIL_MODIFY_SCOPE, type MailProviderId } from "@replywise/core";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, arrayContains, eq, inArray, sql } from "drizzle-orm";
 import type { DbExecutor } from "../client";
 import { replyDrafts } from "../schema/ai";
 import { mailAccounts, messages, threads } from "../schema/mail";
@@ -47,7 +47,8 @@ export async function listTrashTargets(
  * thread leaves (or rejoins) the lists at once; the next sync reconciles. Trash adds TRASH and
  * removes INBOX. Untrash removes TRASH and restores INBOX only when the thread has a message the
  * user did not send (a Sent-only thread never was in the inbox). Labels stay sorted, as
- * `summarizeThread` writes them. Only the user's threads change.
+ * `summarizeThread` writes them. Only the user's threads change, and untrash only
+ * threads labelled TRASH.
  */
 export async function setThreadsTrashed(
   db: DbExecutor,
@@ -79,6 +80,8 @@ export async function setThreadsTrashed(
     .where(
       and(
         inArray(threads.id, [...threadIds]),
+        // Untrash touches only threads in Trash: an archived thread never gains INBOX.
+        trashed ? undefined : arrayContains(threads.providerLabels, ["TRASH"]),
         inArray(
           threads.mailAccountId,
           db

@@ -51,9 +51,15 @@ export function otherThreadSql(threadId: AnyColumn | SQL, labels: AnyColumn | SQ
     ))`;
 }
 
-/** Gmail's Trash label: trashed threads leave every list (spec M8 §2.3). */
+/**
+ * Not in Gmail's Trash (spec M8 §2.3). Thread labels are the union of the messages' labels, so
+ * TRASH alone may mean one trashed message in a live conversation. A thread counts as trashed only
+ * when it carries TRASH and is no longer in the inbox (a full trash, here or in Gmail, removes
+ * INBOX), matching what Gmail shows. Every list, count and scan uses this helper. Pass columns
+ * (`threads.providerLabels`) or raw aliases (sql`t.provider_labels`).
+ */
 export function notTrashedSql(labels: AnyColumn | SQL): SQL {
-  return sql`not (${labels} @> array['TRASH']::text[])`;
+  return sql`(not (${labels} @> array['TRASH']::text[]) or ${labels} @> array['INBOX']::text[])`;
 }
 
 const notOther = () => sql`not ${otherThreadSql(threads.id, threads.providerLabels)}`;

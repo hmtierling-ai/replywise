@@ -38,13 +38,14 @@ export interface TrashDeps extends MailboxDeps {
   gmailModify: GmailModifyFactory;
 }
 
-function codeFor(error: unknown): TrashFailureCode {
+export function trashFailureCode(error: unknown): TrashFailureCode {
   if (error instanceof ReauthRequiredError || error instanceof MailboxNotReadyError) {
     return "needs_reauth";
   }
   if (error instanceof ProviderHttpError) {
     if (error.rateLimited) return "rate_limited";
-    if (error.status === 401) return "needs_reauth";
+    // 401: the token is no longer valid; 403 (not a quota error): the grant lacks access.
+    if (error.status === 401 || error.status === 403) return "needs_reauth";
   }
   return "gmail_error";
 }
@@ -55,8 +56,8 @@ type Access = { token: string } | { code: TrashFailureCode };
  * Moves the user's threads to Trash or back (spec M8 §2.3). `threadIds` must be UUIDs; at most
  * TRASH_MAX_THREADS are handled. Threads of other users, of non-Gmail mailboxes or of mailboxes
  * without gmail.modify are `not_allowed`; a thread whose reply is scheduled or sending cannot be
- * trashed. Gmail is called with concurrency TRASH_CONCURRENCY; each success is relabeled locally
- * right away. Never throws for a per-thread failure.
+ * trashed. Gmail is called with concurrency TRASH_CONCURRENCY; once all calls have settled, the
+ * threads Gmail moved are relabeled locally in one batch. Never throws for a per-thread failure.
  */
 export async function moveThreads(
   deps: TrashDeps,
@@ -87,7 +88,7 @@ export async function moveThreads(
         token: (await getValidAccessToken(deps, mailAccountId)).accessToken,
       });
     } catch (error) {
-      access.set(mailAccountId, { code: codeFor(error) });
+      access.set(mailAccountId, { code: trashFailureCode(error) });
     }
   }
 
@@ -103,7 +104,7 @@ export async function moveThreads(
         else await api.untrashThread(target.providerThreadId);
         return null;
       } catch (error) {
-        return { id: target.id, code: codeFor(error) };
+        return { id: target.id, code: trashFailureCode(error) };
       }
     },
   );
