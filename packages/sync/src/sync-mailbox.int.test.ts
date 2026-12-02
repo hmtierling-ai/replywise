@@ -614,3 +614,136 @@ describe("sent mail", () => {
     );
   });
 });
+
+describe("rule-based priority during sync (spec M8 §3.2)", () => {
+  async function idOf(providerThreadId: string): Promise<string> {
+    const [row] = await db
+      .select({ id: threads.id })
+      .from(threads)
+      .where(eq(threads.providerThreadId, providerThreadId));
+    if (!row) throw new Error(`thread ${providerThreadId} not synced`);
+    return row.id;
+  }
+
+  async function aiInsightFor(threadId: string, providerMessageId: string) {
+    const [message] = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.providerMessageId, providerMessageId));
+    if (!message) throw new Error("not synced");
+    await upsertThreadInsight(db, {
+      threadId,
+      category: "low_priority",
+      urgency: 1,
+      importance: 1,
+      needsReply: false,
+      reasons: ["Newsletter."],
+      classifiedThroughMessageId: message.id,
+      aiProvider: "anthropic",
+      model: "claude-haiku-5-5",
+      promptVersion: "classify-v1",
+    });
+  }
+
+  it("scores inbox threads with rules in the sync transaction and skips Other", async () => {
+    const { base, mailAccountId } = await connectedGmail();
+    const gmail = createFakeGmail({
+      threads: {
+        t1: [
+          fakeMessage({ providerMessageId: "m1", providerThreadId: "t1", subject: "Prazo amanhã" }),
+        ],
+        t2: [
+          fakeMessage({
+            providerMessageId: "m2",
+            providerThreadId: "t2",
+            labelIds: ["CATEGORY_PROMOTIONS", "INBOX"],
+          }),
+        ],
+      },
+    });
+    await syncMailbox(syncDeps(base, gmail), mailAccountId);
+    expect(await getThreadInsight(db, await idOf("t1"))).toMatchObject({
+      category: "urgent",
+      needsReply: true,
+      source: "rules",
+    });
+    expect(await getThreadInsight(db, await idOf("t2"))).toBeNull();
+  });
+
+  it("with AI chosen, keeps a current AI insight and re-scores once a new message arrives", async () => {
+    const { base, userId, mailAccountId } = await connectedGmail();
+    await setPrioritization(db, userId, "ai");
+    const gmail = createFakeGmail({
+      historyId: "100",
+      threads: { t1: [fakeMessage({ providerMessageId: "m1", providerThreadId: "t1" })] },
+    });
+    const deps = syncDeps(base, gmail);
+    await syncMailbox(deps, mailAccountId);
+    const threadId = await idOf("t1");
+    expect(await getThreadInsight(db, threadId)).toMatchObject({
+      source: "rules",
+      category: "needs_reply",
+    });
+    await aiInsightFor(threadId, "m1");
+
+    // A label change re-syncs the thread; the AI insight for the same newest message stays.
+    const first = gmail.threads.t1?.[0];
+    if (!first) throw new Error("fake thread missing");
+    first.labelIds = ["INBOX", "STARRED"];
+    gmail.history.push({
+      changedThreadIds: ["t1"],
+      deletedMessageIds: [],
+      historyId: "110",
+      nextPageToken: null,
+    });
+    await syncMailbox(deps, mailAccountId);
+    expect(await getThreadInsight(db, threadId)).toMatchObject({
+      source: "ai",
+      category: "low_priority",
+    });
+
+    // A new inbound message makes the AI insight stale: rules take over until the next scan.
+    gmail.threads.t1?.push(
+      fakeMessage({
+        providerMessageId: "m2",
+        providerThreadId: "t1",
+        sentAt: new Date("2026-11-16T00:00:00Z"),
+      }),
+    );
+    gmail.history.push({
+      changedThreadIds: ["t1"],
+      deletedMessageIds: [],
+      historyId: "120",
+      nextPageToken: null,
+    });
+    await syncMailbox(deps, mailAccountId);
+    expect(await getThreadInsight(db, threadId)).toMatchObject({
+      source: "rules",
+      category: "important",
+      reasons: ["You starred it"],
+    });
+  });
+
+  it("with Rules chosen, replaces an AI insight on the next sync of the thread", async () => {
+    const { base, mailAccountId } = await connectedGmail();
+    const gmail = createFakeGmail({
+      historyId: "100",
+      threads: { t1: [fakeMessage({ providerMessageId: "m1", providerThreadId: "t1" })] },
+    });
+    const deps = syncDeps(base, gmail);
+    await syncMailbox(deps, mailAccountId);
+    const threadId = await idOf("t1");
+    await aiInsightFor(threadId, "m1");
+    gmail.history.push({
+      changedThreadIds: ["t1"],
+      deletedMessageIds: [],
+      historyId: "110",
+      nextPageToken: null,
+    });
+    await syncMailbox(deps, mailAccountId);
+    expect(await getThreadInsight(db, threadId)).toMatchObject({
+      source: "rules",
+      category: "needs_reply",
+    });
+  });
+});
