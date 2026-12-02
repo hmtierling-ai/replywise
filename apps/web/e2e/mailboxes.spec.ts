@@ -34,7 +34,7 @@ test("connecting Gmail redirects to Google with PKCE and minimal scopes", async 
   expect(params?.get("state")).toMatch(/^[A-Za-z0-9_-]{43}$/);
   expect(params?.get("access_type")).toBe("offline");
   expect(params?.get("scope")).toBe(
-    "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose",
+    "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose https://www.googleapis.com/auth/gmail.modify",
   );
 });
 

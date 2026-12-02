@@ -74,8 +74,50 @@ test("category tabs list classified threads with their reasons", async ({ page }
 
 test("inbox asks for a key when none is stored", async ({ page }) => {
   const email = await signUp(page);
-  await withSeed((seed) => seed.mailbox(email, { lastSyncedAt: new Date() }));
+  await withSeed(async (seed) => {
+    // Only users who chose AI priority need a key (spec M8 §3.3).
+    await seed.preferences(email, { prioritization: "ai" });
+    await seed.mailbox(email, { lastSyncedAt: new Date() });
+  });
   await page.goto("/inbox/needs-reply");
   await expect(page.getByRole("link", { name: "Add key" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Nothing in Needs Reply" })).toBeVisible();
+});
+
+test("switching Priority to Rules re-sorts the inbox with rules", async ({ page }) => {
+  const email = await signUp(page);
+  await withSeed(async (seed) => {
+    await seed.preferences(email, { prioritization: "ai" });
+    const box = await seed.mailbox(email, { lastSyncedAt: new Date() });
+    const thread = await seed.thread(box, {
+      subject: "Quarterly numbers",
+      snippet: "Board deck",
+      labels: ["IMPORTANT", "INBOX"],
+    });
+    await seed.insight(thread, {
+      category: "low_priority",
+      urgency: 1,
+      importance: 1,
+      reasons: ["Marketing email."],
+    });
+  });
+
+  await page.goto("/settings/ai");
+  await expect(page.getByRole("radio", { name: /^AI\b/ })).toBeChecked();
+  await page.getByRole("radio", { name: /^Rules \(free\)/ }).check();
+  await page.getByRole("button", { name: "Save priority" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Priority set to Rules" })).toBeVisible();
+
+  await page.goto("/inbox/important");
+  await expect(page.getByText("Quarterly numbers")).toBeVisible();
+  await expect(page.getByText("Gmail marked it as important")).toBeVisible();
+});
+
+test("new users sort by rules without a key and see no key prompt", async ({ page }) => {
+  const email = await signUp(page);
+  await withSeed((seed) => seed.mailbox(email, { lastSyncedAt: new Date() }));
+  await page.goto("/inbox");
+  await expect(page.getByRole("link", { name: "Add key" })).toHaveCount(0);
+  await page.goto("/settings/ai");
+  await expect(page.getByRole("radio", { name: /^Rules \(free\)/ })).toBeChecked();
 });

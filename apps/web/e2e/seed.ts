@@ -10,8 +10,10 @@ import {
   threadInsights,
   threadSummaries,
   threads,
+  userPreferences,
   users,
 } from "@replywise/db";
+import { GMAIL_SCOPES } from "@replywise/mail";
 import { desc, eq } from "drizzle-orm";
 import { FAKE_GMAIL_TOKEN } from "./fake-gmail";
 import { e2eDatabaseUrl } from "./test-env";
@@ -39,6 +41,7 @@ export async function withSeed<T>(
         at?: Date;
         labels?: string[];
         replied?: boolean;
+        to?: string;
       },
     ) => Promise<string>;
     insight: (
@@ -78,7 +81,8 @@ export async function withSeed<T>(
         sentAt?: Date;
       },
     ) => Promise<string>;
-    gmailMailbox: (userEmail: string) => Promise<string>;
+    gmailMailbox: (userEmail: string, options?: { grantedScopes?: string[] }) => Promise<string>;
+    preferences: (userEmail: string, input: { prioritization: "rules" | "ai" }) => Promise<void>;
     usage: (
       userEmail: string,
       task: "classify" | "summarize" | "draft",
@@ -149,6 +153,7 @@ export async function withSeed<T>(
             mailAccountId,
             providerMessageId: `seed-${Math.random().toString(36).slice(2)}`,
             fromAddress: { name: "Ada Lovelace", address: from },
+            toAddresses: input.to ? [{ name: null, address: input.to }] : [],
             subject: input.subject,
             snippet: input.snippet,
             sentAt,
@@ -194,7 +199,18 @@ export async function withSeed<T>(
           })),
         );
       },
-      async gmailMailbox(userEmail) {
+      async preferences(userEmail, input) {
+        const [user] = await db.select().from(users).where(eq(users.email, userEmail));
+        if (!user) throw new Error(`no user ${userEmail}`);
+        await db
+          .insert(userPreferences)
+          .values({ userId: user.id, prioritization: input.prioritization })
+          .onConflictDoUpdate({
+            target: userPreferences.userId,
+            set: { prioritization: input.prioritization },
+          });
+      },
+      async gmailMailbox(userEmail, options = {}) {
         const [user] = await db.select().from(users).where(eq(users.email, userEmail));
         if (!user) throw new Error(`no user ${userEmail}`);
         const [row] = await db
@@ -205,6 +221,8 @@ export async function withSeed<T>(
             emailAddress: `seed-${Date.now()}@gmail.com`,
             tokensCiphertext: Buffer.from("pending"),
             lastSyncedAt: new Date(),
+            // A fresh M8 connection grants gmail.modify; tests pass fewer scopes for older ones.
+            grantedScopes: options.grantedScopes ?? [...GMAIL_SCOPES],
           })
           .returning({ id: mailAccounts.id });
         if (!row) throw new Error("seed gmail mailbox failed");
