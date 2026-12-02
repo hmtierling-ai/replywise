@@ -173,7 +173,7 @@ describe("Gmail OAuth provider", () => {
   });
 });
 
-describe("Gmail scopes (spec M8 §2.1)", () => {
+describe("Gmail scopes (spec M8 section 2.1)", () => {
   it("requests gmail.modify and refuses a new grant without it", () => {
     const provider = createGmailOAuth({ clientId: "id", clientSecret: "secret" });
     expect(GMAIL_SCOPES).toContain(GMAIL_MODIFY_SCOPE);
