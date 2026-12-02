@@ -7,7 +7,8 @@ const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 const BOX = "44444444-4444-4444-8444-444444444444";
 
-const { store, moveThreads, insertAuditLog, warn } = vi.hoisted(() => ({
+const { store, moveThreads, insertAuditLog, warn, revalidatePath } = vi.hoisted(() => ({
+  revalidatePath: vi.fn(),
   store: { current: null as LimiterStore | null },
   moveThreads: vi.fn(),
   insertAuditLog: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock("@/lib/redis-limiter", () => ({ getLimiterStore: () => store.current }))
 vi.mock("@/lib/sync", () => ({ getTrashDeps: () => ({ deps: true }) }));
 vi.mock("@/lib/mailbox", () => ({ requestContext: () => ({ ip: "10.0.0.1", userAgent: "ua" }) }));
 vi.mock("@/lib/logger", () => ({ getLogger: () => ({ info: vi.fn(), warn, error: vi.fn() }) }));
+vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@replywise/db", () => ({ insertAuditLog }));
 vi.mock("@replywise/sync", () => ({ moveThreads }));
@@ -118,6 +120,23 @@ describe("trashThreadsAction", () => {
       ],
     });
     expect(insertAuditLog).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("revalidates the app layout only when something moved", async () => {
+    await trashThreadsAction({ threadIds: [A] });
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+    revalidatePath.mockClear();
+    moveThreads.mockResolvedValue({
+      done: [],
+      failed: [{ id: A, code: "not_allowed" }],
+      mailAccountIds: [],
+    });
+    await trashThreadsAction({ threadIds: [A] });
+    store.current = memoryStore();
+    store.current.incrementBy = async () => 99;
+    await trashThreadsAction({ threadIds: [B] });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
 
@@ -132,5 +151,20 @@ describe("untrashThreadsAction", () => {
       {},
       expect.objectContaining({ action: "threads.untrashed" }),
     );
+  });
+
+  it("does not use the rate-limit budget, so Undo works right after a 50-thread trash", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T12:00:10Z"));
+    const ids = Array.from(
+      { length: 50 },
+      (_, i) => `11111111-1111-4111-8111-${String(i).padStart(12, "0")}`,
+    );
+    moveThreads.mockResolvedValue({ done: ids, failed: [], mailAccountIds: [BOX] });
+    await trashThreadsAction({ threadIds: ids });
+    const incrementBy = vi.spyOn(store.current as LimiterStore, "incrementBy");
+    const result = await untrashThreadsAction({ threadIds: ids });
+    expect(result).toEqual({ restored: ids, failed: [] });
+    expect(incrementBy).not.toHaveBeenCalled();
   });
 });

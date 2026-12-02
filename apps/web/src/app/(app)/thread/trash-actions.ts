@@ -3,6 +3,7 @@
 import { TRASH_MAX_THREADS } from "@replywise/core";
 import { insertAuditLog } from "@replywise/db";
 import { moveThreads, type TrashDirection, type TrashFailure } from "@replywise/sync";
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
@@ -36,13 +37,16 @@ async function run(
     .map((id) => ({ id, code: "not_allowed" }));
   if (valid.length === 0) return { done: [], failed };
 
-  let allowed: boolean;
-  try {
-    allowed = await countTrashOperations(getLimiterStore(), user.id, valid.length, Date.now());
-  } catch (error) {
-    // Fail closed (spec M8 §2.3).
-    getLogger().warn({ error: errorFields(error) }, "trash limiter unavailable");
-    allowed = false;
+  // Only trashing spends the budget: Undo must always work right after a large trash.
+  let allowed = true;
+  if (direction === "trash") {
+    try {
+      allowed = await countTrashOperations(getLimiterStore(), user.id, valid.length, Date.now());
+    } catch (error) {
+      // Fail closed (spec M8 §2.3).
+      getLogger().warn({ error: errorFields(error) }, "trash limiter unavailable");
+      allowed = false;
+    }
   }
   if (!allowed) {
     const refused = valid.map((id): TrashFailure => ({ id, code: "rate_limited" }));
@@ -74,6 +78,7 @@ async function run(
       getLogger().warn({ direction, error: errorFields(error) }, "trash audit failed");
     }
   }
+  if (outcome.done.length > 0) revalidatePath("/", "layout");
   return { done: outcome.done, failed: [...failed, ...outcome.failed] };
 }
 
