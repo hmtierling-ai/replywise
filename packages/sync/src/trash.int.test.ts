@@ -15,7 +15,7 @@ import {
   FAKE_REQUIRED_SCOPES,
   testEncryptor,
 } from "@replywise/mailbox/testing";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { moveThreads, type TrashDeps } from "./trash";
 
@@ -24,13 +24,25 @@ let db: Db;
 let close: () => Promise<void>;
 beforeAll(async () => {
   ({ db, close } = await setupTestDb());
+  // A leftover from an aborted run would make every trash fail.
+  await db.execute(sql`alter table threads drop constraint if exists f2_fail`);
 });
 afterAll(async () => close());
 beforeEach(async () => resetTestDb(db));
 
-function fakeModify(failures: Record<string, Error> = {}) {
+function fakeModify(
+  failures: Record<string, Error> = {},
+  modifyFailures: Record<string, Error> = {},
+) {
   const calls: string[] = [];
   const factory = (_token: string): GmailModifyApi => ({
+    async modifyThreadLabels(id, labels) {
+      const add = (labels.addLabelIds ?? []).join(",");
+      const remove = (labels.removeLabelIds ?? []).join(",");
+      calls.push(`modify:${id}:+${add}:-${remove}`);
+      const failure = modifyFailures[id];
+      if (failure) throw failure;
+    },
     async trashThread(id) {
       calls.push(`trash:${id}`);
       const failure = failures[id];
@@ -202,8 +214,83 @@ describe("moveThreads", () => {
       { userId, threadIds: [inbound, sentOnly], direction: "untrash" },
     );
     expect(outcome.done).toEqual([inbound, sentOnly]);
-    expect(gmail.calls.sort()).toEqual(["untrash:g1", "untrash:g2"]);
+    // Gmail's untrash may leave the thread out of the inbox: INBOX is re-added for inbound mail.
+    expect(gmail.calls.indexOf("untrash:g1")).toBeLessThan(
+      gmail.calls.indexOf("modify:g1:+INBOX:-"),
+    );
+    expect(gmail.calls.sort()).toEqual(["modify:g1:+INBOX:-", "untrash:g1", "untrash:g2"]);
     expect(await labelsOf(inbound)).toEqual(["INBOX", "UNREAD"]);
     expect(await labelsOf(sentOnly)).toEqual(["SENT"]);
+  });
+
+  it("re-adds INBOX neither when trashing nor after Gmail refused the untrash", async () => {
+    const { base, userId, mailAccountId } = await connected();
+    const a = await thread(mailAccountId, "g1");
+    const b = await thread(mailAccountId, "g2", ["TRASH"]);
+    const gmail = fakeModify({ g2: new ProviderHttpError(500, "/gmail/v1/users/me/threads/g2") });
+    const deps: TrashDeps = { ...base, gmailModify: gmail.factory };
+    await moveThreads(deps, { userId, threadIds: [a], direction: "trash" });
+    await moveThreads(deps, { userId, threadIds: [b], direction: "untrash" });
+    expect(gmail.calls).toEqual(["trash:g1", "untrash:g2"]);
+  });
+
+  it("treats a failed INBOX re-add as a failed untrash, with the same codes", async () => {
+    const { base, userId, mailAccountId } = await connected();
+    const ok = await thread(mailAccountId, "g1", ["TRASH"]);
+    const limited = await thread(mailAccountId, "g2", ["TRASH"]);
+    const revoked = await thread(mailAccountId, "g3", ["TRASH"]);
+    const gmail = fakeModify(
+      {},
+      {
+        g2: new ProviderHttpError(429, "/gmail/v1/users/me/threads/g2/modify", true),
+        g3: new ProviderHttpError(403, "/gmail/v1/users/me/threads/g3/modify"),
+      },
+    );
+    const outcome = await moveThreads(
+      { ...base, gmailModify: gmail.factory },
+      { userId, threadIds: [ok, limited, revoked], direction: "untrash" },
+    );
+    expect(outcome).toEqual({
+      done: [ok],
+      failed: [
+        { id: limited, code: "rate_limited" },
+        { id: revoked, code: "needs_reauth" },
+      ],
+      mailAccountIds: [mailAccountId],
+    });
+    expect(await labelsOf(ok)).toEqual(["INBOX"]);
+    expect(await labelsOf(limited)).toEqual(["TRASH"]);
+  });
+
+  it("still reports done when the local relabel fails after Gmail moved the threads", async () => {
+    const { base, userId, mailAccountId } = await connected();
+    const t = await thread(mailAccountId, "g1");
+    const gmail = fakeModify();
+    const warnings: Array<{ fields: Record<string, unknown>; message: string }> = [];
+    const logger = {
+      warn: (fields: Record<string, unknown>, message: string) => {
+        warnings.push({ fields, message });
+      },
+    };
+    await db.execute(
+      sql`alter table threads add constraint f2_fail check (not provider_labels @> array['TRASH']::text[]) not valid`,
+    );
+    try {
+      const outcome = await moveThreads(
+        { ...base, gmailModify: gmail.factory, logger },
+        { userId, threadIds: [t], direction: "trash" },
+      );
+      expect(outcome).toEqual({ done: [t], failed: [], mailAccountIds: [mailAccountId] });
+    } finally {
+      await db.execute(sql`alter table threads drop constraint if exists f2_fail`);
+    }
+    expect(gmail.calls).toEqual(["trash:g1"]);
+    expect(await labelsOf(t)).toEqual(["INBOX"]);
+    expect(warnings).toEqual([
+      {
+        fields: { direction: "trash", threadIds: [t], error: { name: expect.any(String) } },
+        message: "trash relabel failed",
+      },
+    ]);
   });
 });

@@ -39,11 +39,15 @@ function message(thread: FakeGmailThread, format: string) {
   };
 }
 
-/** Minimal Gmail API double: threads.list, threads.get (metadata or full) and threads trash/untrash. */
+/**
+ * Minimal Gmail API double: threads.list, threads.get (metadata or full), threads trash/untrash
+ * and threads.modify (recorded with the label ids it was sent).
+ */
 export async function startFakeGmail(port: number, threads: FakeGmailThread[]) {
   const queries: string[] = [];
   const trashed: string[] = [];
   const untrashed: string[] = [];
+  const modified: Array<{ id: string; addLabelIds: string[]; removeLabelIds: string[] }> = [];
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
     const reply = (status: number, body: unknown) => {
@@ -58,6 +62,28 @@ export async function startFakeGmail(port: number, threads: FakeGmailThread[]) {
       const id = decodeURIComponent(move[1] ?? "");
       (move[2] === "trash" ? trashed : untrashed).push(id);
       return reply(200, { id, messages: [] });
+    }
+    const modify = /^\/gmail\/v1\/users\/me\/threads\/([^/]+)\/modify$/.exec(url.pathname);
+    if (req.method === "POST" && modify) {
+      const id = decodeURIComponent(modify[1] ?? "");
+      let raw = "";
+      req.setEncoding("utf8");
+      req.on("data", (chunk: string) => {
+        raw += chunk;
+      });
+      req.on("end", () => {
+        const body = JSON.parse(raw || "{}") as {
+          addLabelIds?: string[];
+          removeLabelIds?: string[];
+        };
+        modified.push({
+          id,
+          addLabelIds: body.addLabelIds ?? [],
+          removeLabelIds: body.removeLabelIds ?? [],
+        });
+        reply(200, { id, messages: [] });
+      });
+      return;
     }
     if (req.method !== "GET") return reply(405, { error: { code: 405 } });
     if (url.pathname === "/gmail/v1/users/me/threads") {
@@ -84,6 +110,7 @@ export async function startFakeGmail(port: number, threads: FakeGmailThread[]) {
     queries,
     trashed,
     untrashed,
+    modified,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 }

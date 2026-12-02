@@ -57,7 +57,8 @@ async function run(
   try {
     outcome = await moveThreads(getTrashDeps(), { userId: user.id, threadIds: valid, direction });
   } catch (error) {
-    // The local relabel runs once at the end, so nothing is known to be done: no audit row.
+    // Only a failure before any Gmail call (e.g. loading the targets) gets here, and the local
+    // relabel failure is caught inside: nothing is known to be done, so no audit row.
     getLogger().warn({ direction, error: errorFields(error) }, "trash failed");
     const lost = valid.map((id): TrashFailure => ({ id, code: "gmail_error" }));
     return { done: [], failed: [...failed, ...lost] };

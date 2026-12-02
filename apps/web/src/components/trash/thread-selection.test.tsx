@@ -105,6 +105,37 @@ describe("ThreadSelection", () => {
     );
   });
 
+  it("stops manual ticking at 50 rows and says why", async () => {
+    const ids = Array.from({ length: 52 }, (_, i) => `t${i}`);
+    render(
+      <TrashToastProvider>
+        <ThreadSelection trashableIds={ids} reconnectIds={[]}>
+          <ul>
+            {ids.map((id) => (
+              <li key={id}>
+                <RowCheckbox threadId={id} label={`Thread ${id}`} />
+              </li>
+            ))}
+          </ul>
+        </ThreadSelection>
+      </TrashToastProvider>,
+    );
+    const box = (id: string) => screen.getByRole("checkbox", { name: `Select Thread ${id}` });
+    expect(screen.queryByText("Up to 50 at a time")).toBeNull();
+    for (const id of ids.slice(0, 50)) await userEvent.click(box(id));
+    expect(screen.getByText("Up to 50 at a time")).toBeVisible();
+    expect(box("t50")).toBeDisabled();
+    expect(box("t50")).toHaveAccessibleDescription("Up to 50 at a time");
+    await userEvent.click(box("t51"));
+    expect(box("t51")).not.toBeChecked();
+    // Ticked rows stay changeable: unticking one frees a slot.
+    expect(box("t0")).toBeEnabled();
+    expect(box("t0")).not.toHaveAttribute("aria-describedby");
+    await userEvent.click(box("t0"));
+    expect(box("t50")).toBeEnabled();
+    expect(screen.queryByText("Up to 50 at a time")).toBeNull();
+  });
+
   it("remembers the list the user is on", () => {
     location.pathname = "/other";
     location.search = "tab=social";

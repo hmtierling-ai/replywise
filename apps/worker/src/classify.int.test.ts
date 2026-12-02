@@ -13,6 +13,7 @@ import {
   setPrioritization,
   summarizeAiUsage,
   threadInsights,
+  threads,
   upsertThreadInsight,
 } from "@replywise/db";
 import {
@@ -175,6 +176,28 @@ describe("classifyThreadHandler", () => {
     );
     expect(ai.calls).toHaveLength(0);
     expect(await getThreadInsight(db, thread.id)).toBeNull();
+  });
+
+  it("makes no AI call when the thread left the Inbox, was trashed or became Other since the scan", async () => {
+    const { db } = handle;
+    const { thread, m1 } = await seed();
+    const ai = createFakeAiProvider({
+      result: { urgency: 1, importance: 1, needsReply: false, reasons: ["x"] },
+    });
+    const handler = classifyThreadHandler({ db, encryptor, ai, logger });
+    for (const labels of [["TRASH"], [], ["CATEGORY_PROMOTIONS", "INBOX"]]) {
+      await db.update(threads).set({ providerLabels: labels }).where(eq(threads.id, thread.id));
+      await handler({ threadId: thread.id, messageId: m1.id }, ctx);
+      expect(ai.calls, labels.join(",")).toHaveLength(0);
+    }
+    expect(await getThreadInsight(db, thread.id)).toBeNull();
+    // One trashed message in a live conversation (INBOX next to TRASH) is still classified.
+    await db
+      .update(threads)
+      .set({ providerLabels: ["INBOX", "TRASH"] })
+      .where(eq(threads.id, thread.id));
+    await handler({ threadId: thread.id, messageId: m1.id }, ctx);
+    expect(ai.calls).toHaveLength(1);
   });
 
   it("replaces a rule insight for the same message with the AI result", async () => {

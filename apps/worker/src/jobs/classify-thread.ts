@@ -12,6 +12,7 @@ import {
   getThreadInsight,
   getWritingPreferences,
   hasDraftForMessage,
+  isThreadClassifiable,
   upsertThreadInsight,
 } from "@replywise/db";
 import type { JobContext } from "@replywise/queue";
@@ -62,6 +63,8 @@ async function classify(
   const existing = await getThreadInsight(deps.db, threadId);
   // An AI insight for this message is final; a rule insight for it is what AI replaces.
   if (existing?.source === "ai" && existing.classifiedThroughMessageId === latest.id) return;
+  // Trashed, archived or refiled as Other since the scan: no paid call.
+  if (!(await isThreadClassifiable(deps.db, threadId))) return;
 
   const key = await loadUsableKey(deps, source.userId);
   if (!key) return;

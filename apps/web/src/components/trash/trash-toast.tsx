@@ -1,5 +1,6 @@
 "use client";
 
+import type { TrashFailureCode } from "@replywise/sync";
 import { useRouter } from "next/navigation";
 import {
   createContext,
@@ -22,6 +23,13 @@ import {
 
 /** How long Undo stays available (spec M8 §2.4). */
 export const UNDO_MS = 10_000;
+
+/** Undo failures worth another try; not_allowed and send_in_progress will not change. */
+const RETRYABLE: ReadonlySet<TrashFailureCode> = new Set([
+  "gmail_error",
+  "rate_limited",
+  "needs_reauth",
+]);
 
 interface Toast {
   id: number;
@@ -76,7 +84,10 @@ export function TrashToastProvider({ children }: { children: ReactNode }) {
   async function undo(ids: string[]) {
     setUndoing(true);
     try {
-      show(describeUndoResult(await untrashThreadsAction({ threadIds: ids })), []);
+      const result = await untrashThreadsAction({ threadIds: ids });
+      // Threads Gmail may still restore on a second try keep their Undo button.
+      const retry = result.failed.filter((f) => RETRYABLE.has(f.code)).map((f) => f.id);
+      show(describeUndoResult(result), retry);
       router.refresh();
     } catch {
       show(TRASH_FAILURE_TEXT.gmail_error, ids);

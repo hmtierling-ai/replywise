@@ -221,7 +221,9 @@ export async function applyRuleInsights(
       to: c.to,
       cc: c.cc,
       subject: c.subject,
-      knownCorrespondent: known.get(c.mailAccountId)?.has(c.from.address.toLowerCase()) ?? false,
+      // Normalized exactly as listKnownCorrespondents normalizes the addresses it looks up.
+      knownCorrespondent:
+        known.get(c.mailAccountId)?.has(c.from.address.trim().toLowerCase()) ?? false,
     });
     return {
       threadId: c.threadId,

@@ -154,6 +154,18 @@ describe("applyRuleInsights", () => {
     });
   });
 
+  it("matches a known sender whose stored address has stray spaces or capitals", async () => {
+    const { userId, boxId } = await mailbox();
+    const incoming = await thread(boxId, { from: { name: "Ada", address: " Ada@Client.com " } });
+    await thread(boxId, { labels: ["SENT"], from: me, to: [ada], fromUser: true });
+
+    await applyRuleInsights(db, { userId, threadIds: null, overwriteAi: true });
+    expect(await getThreadInsight(db, incoming.threadId)).toMatchObject({
+      category: "important",
+      reasons: [knownCorrespondentReason("Ada")],
+    });
+  });
+
   it("keeps a current AI insight unless told to overwrite, and always replaces a stale one", async () => {
     const { userId, boxId } = await mailbox();
     const t = await thread(boxId);

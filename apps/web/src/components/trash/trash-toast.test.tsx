@@ -58,6 +58,35 @@ describe("TrashToastProvider", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it("keeps Undo for the threads Gmail could not restore yet, and retries only those", async () => {
+    untrashThreadsAction.mockResolvedValueOnce({
+      restored: ["a"],
+      failed: [
+        { id: "b", code: "gmail_error" },
+        { id: "c", code: "rate_limited" },
+        { id: "d", code: "needs_reauth" },
+        { id: "e", code: "not_allowed" },
+      ],
+    });
+    render(
+      <TrashToastProvider>
+        <Trigger trashed={["a", "b", "c", "d", "e"]} />
+      </TrashToastProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "go" }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Not restored"));
+    expect(refresh).toHaveBeenCalled();
+
+    untrashThreadsAction.mockResolvedValueOnce({ restored: ["b", "c", "d"], failed: [] });
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(untrashThreadsAction).toHaveBeenLastCalledWith({ threadIds: ["b", "c", "d"] });
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("3 conversations restored"),
+    );
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
   it("announces through a live region that is mounted before any toast", () => {
     const { container } = render(
       <TrashToastProvider>

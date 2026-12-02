@@ -34,8 +34,14 @@ export interface TrashOutcome {
 
 export type TrashDirection = "trash" | "untrash";
 
+/** Structural logger (pino-compatible); receives ids and the error class only. */
+export interface TrashLogger {
+  warn(fields: Record<string, unknown>, message: string): void;
+}
+
 export interface TrashDeps extends MailboxDeps {
   gmailModify: GmailModifyFactory;
+  logger?: TrashLogger;
 }
 
 export function trashFailureCode(error: unknown): TrashFailureCode {
@@ -57,7 +63,11 @@ type Access = { token: string } | { code: TrashFailureCode };
  * TRASH_MAX_THREADS are handled. Threads of other users, of non-Gmail mailboxes or of mailboxes
  * without gmail.modify are `not_allowed`; a thread whose reply is scheduled or sending cannot be
  * trashed. Gmail is called with concurrency TRASH_CONCURRENCY; once all calls have settled, the
- * threads Gmail moved are relabeled locally in one batch. Never throws for a per-thread failure.
+ * threads Gmail moved are relabeled locally in one batch. Gmail's untrash may only remove TRASH,
+ * so a restored thread with inbound mail also gets INBOX back in Gmail (the same rule as the local
+ * relabel); if that fails, the thread counts as not restored. A failed local relabel is logged and
+ * the threads still count as done: Gmail moved them and the next sync reconciles the labels.
+ * Never throws for a per-thread failure.
  */
 export async function moveThreads(
   deps: TrashDeps,
@@ -100,8 +110,14 @@ export async function moveThreads(
       if ("code" in granted) return { id: target.id, code: granted.code };
       const api = deps.gmailModify(granted.token);
       try {
-        if (input.direction === "trash") await api.trashThread(target.providerThreadId);
-        else await api.untrashThread(target.providerThreadId);
+        if (input.direction === "trash") {
+          await api.trashThread(target.providerThreadId);
+        } else {
+          await api.untrashThread(target.providerThreadId);
+          if (target.hasInbound) {
+            await api.modifyThreadLabels(target.providerThreadId, { addLabelIds: ["INBOX"] });
+          }
+        }
         return null;
       } catch (error) {
         return { id: target.id, code: trashFailureCode(error) };
@@ -113,7 +129,19 @@ export async function moveThreads(
   for (const result of results) if (result) failed.push(result);
   const done = moved.map((t) => t.id);
   if (done.length > 0) {
-    await setThreadsTrashed(deps.db, input.userId, done, input.direction === "trash");
+    try {
+      await setThreadsTrashed(deps.db, input.userId, done, input.direction === "trash");
+    } catch (error) {
+      // Gmail already moved them: report done so Undo stays available; sync fixes the labels.
+      deps.logger?.warn(
+        {
+          direction: input.direction,
+          threadIds: done,
+          error: { name: error instanceof Error ? error.name : typeof error },
+        },
+        "trash relabel failed",
+      );
+    }
   }
   return { done, failed, mailAccountIds: [...new Set(moved.map((t) => t.mailAccountId))] };
 }

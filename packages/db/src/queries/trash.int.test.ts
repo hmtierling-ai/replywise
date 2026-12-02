@@ -69,6 +69,7 @@ describe("listTrashTargets", () => {
           provider: "gmail",
           canModify: true,
           sendInProgress: false,
+          hasInbound: true,
         },
         {
           id: s.legacy.id,
@@ -77,10 +78,14 @@ describe("listTrashTargets", () => {
           provider: "gmail",
           canModify: false,
           sendInProgress: false,
+          hasInbound: false,
         },
       ].sort((a, b) => a.id.localeCompare(b.id)),
     );
     expect(await listTrashTargets(db, s.alice.id, [])).toEqual([]);
+    // A Sent-only thread never was in the inbox: Undo does not re-add INBOX for it.
+    const [sentOnly] = await listTrashTargets(db, s.alice.id, [s.sentOnly.id]);
+    expect(sentOnly?.hasInbound).toBe(false);
 
     for (const status of ["scheduled", "sending"] as const) {
       await db.delete(replyDrafts);

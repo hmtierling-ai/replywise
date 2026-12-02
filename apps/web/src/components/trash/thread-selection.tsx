@@ -24,12 +24,16 @@ interface Selection {
   trashable: ReadonlySet<string>;
   /** Gmail rows whose mailbox must be reconnected: disabled checkbox tied to the hint. */
   reconnect: ReadonlySet<string>;
+  /** TRASH_MAX_THREADS rows are selected: unticked rows are disabled and tied to the cap note. */
+  full: boolean;
   toggle(id: string, on: boolean): void;
 }
 
 const SelectionContext = createContext<Selection | null>(null);
 
 const HINT_ID = "list-trash-reconnect-hint";
+const CAP_ID = "list-trash-cap-note";
+const CAP_TEXT = `Up to ${TRASH_MAX_THREADS} at a time`;
 
 /**
  * Row selection and "Delete selected" for one page of threads (spec M8 §2.4). `trashableIds` are
@@ -71,8 +75,9 @@ export function ThreadSelection({
     (id: string, on: boolean) => {
       setSelected((current) => {
         const next = new Set(current);
-        if (on && trashable.has(id)) next.add(id);
-        else next.delete(id);
+        if (!on) next.delete(id);
+        // One call trashes at most TRASH_MAX_THREADS: refuse ticking more.
+        else if (trashable.has(id) && next.size < TRASH_MAX_THREADS) next.add(id);
         return next;
       });
     },
@@ -97,9 +102,10 @@ export function ThreadSelection({
 
   useKeyShortcut("#", () => void deleteSelected(), selected.size > 0);
 
+  const full = selected.size >= TRASH_MAX_THREADS;
   const value = useMemo(
-    () => ({ selected, trashable, reconnect, toggle }),
-    [selected, trashable, reconnect, toggle],
+    () => ({ selected, trashable, reconnect, full, toggle }),
+    [selected, trashable, reconnect, full, toggle],
   );
   const allSelected = trashable.size > 0 && [...trashable].every((id) => selected.has(id));
 
@@ -133,6 +139,11 @@ export function ThreadSelection({
           >
             Delete selected
           </Button>
+          {full ? (
+            <span id={CAP_ID} className="text-xs text-muted-foreground">
+              {CAP_TEXT}
+            </span>
+          ) : null}
           {showReconnectHint ? (
             <Link
               id={HINT_ID}
@@ -156,15 +167,17 @@ export function RowCheckbox({ threadId, label }: { threadId: string; label: stri
   const needsReconnect = !canSelect && selection.reconnect.has(threadId);
   // Not Gmail: Trash does not apply, so no dead checkbox.
   if (!canSelect && !needsReconnect) return null;
+  const checked = selection.selected.has(threadId);
+  const capped = canSelect && selection.full && !checked;
   return (
     <div className="flex shrink-0 items-center pl-4 sm:pl-6">
       <input
         type="checkbox"
         className="size-4"
         aria-label={`Select ${label}`}
-        disabled={!canSelect}
-        aria-describedby={needsReconnect ? HINT_ID : undefined}
-        checked={selection.selected.has(threadId)}
+        disabled={!canSelect || capped}
+        aria-describedby={needsReconnect ? HINT_ID : capped ? CAP_ID : undefined}
+        checked={checked}
         onChange={(event) => selection.toggle(threadId, event.target.checked)}
       />
     </div>

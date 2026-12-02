@@ -12,6 +12,7 @@ test.afterAll(async () => fake.close());
 test.beforeEach(() => {
   fake.trashed.length = 0;
   fake.untrashed.length = 0;
+  fake.modified.length = 0;
 });
 
 test("Delete in the thread view moves it to Trash, returns to the list and Undo brings it back", async ({
@@ -43,6 +44,10 @@ test("Delete in the thread view moves it to Trash, returns to the list and Undo 
   await expect(page.getByRole("status").filter({ hasText: "Restored from Trash" })).toBeVisible();
   await expect(main.getByRole("link", { name: /Old newsletter/ })).toBeVisible();
   await expect.poll(() => fake.untrashed).toEqual(["gm-old-newsletter"]);
+  // Gmail's untrash may not restore INBOX: Undo puts the thread back in Gmail's inbox too.
+  await expect
+    .poll(() => fake.modified)
+    .toEqual([{ id: "gm-old-newsletter", addLabelIds: ["INBOX"], removeLabelIds: [] }]);
 });
 
 test("Delete selected in Other moves several conversations at once", async ({ page }) => {
@@ -77,6 +82,14 @@ test("Delete selected in Other moves several conversations at once", async ({ pa
   await expect(main.getByText("Weekly sale")).toBeVisible();
   await expect(main.getByText("Flash deal")).toBeVisible();
   await expect.poll(() => [...fake.untrashed].sort()).toEqual(["gm-flash-deal", "gm-weekly-sale"]);
+  await expect
+    .poll(() =>
+      fake.modified
+        .filter((m) => m.addLabelIds.includes("INBOX"))
+        .map((m) => m.id)
+        .sort(),
+    )
+    .toEqual(["gm-flash-deal", "gm-weekly-sale"]);
 });
 
 test("a Gmail mailbox without gmail.modify explains how to allow deleting", async ({ page }) => {

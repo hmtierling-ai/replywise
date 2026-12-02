@@ -13,7 +13,18 @@ export interface TrashTarget {
   canModify: boolean;
   /** A reply draft of the thread is scheduled or sending (spec M8 §2.3). */
   sendInProgress: boolean;
+  /** The thread has a message the user did not send: Undo puts it back in the inbox. */
+  hasInbound: boolean;
 }
+
+/**
+ * The one rule for "Undo restores INBOX": the thread has a message the user did not send (a
+ * Sent-only thread never was in the inbox). Shared by the local relabel and the Gmail call.
+ */
+const hasInboundSql = () => sql<boolean>`exists (
+  select 1 from ${messages} im
+  where im.thread_id = ${threads.id} and im.is_from_user = false
+)`;
 
 /**
  * The user's threads among `threadIds` (UUIDs), joined to their mailbox in one query. Threads of
@@ -36,6 +47,7 @@ export async function listTrashTargets(
         select 1 from ${replyDrafts} d
         where d.thread_id = ${threads.id} and d.status in ('scheduled', 'sending')
       )`,
+      hasInbound: hasInboundSql(),
     })
     .from(threads)
     .innerJoin(mailAccounts, eq(threads.mailAccountId, mailAccounts.id))
@@ -67,10 +79,7 @@ export async function setThreadsTrashed(
         select distinct l
         from unnest(
           array_remove(${threads.providerLabels}, 'TRASH') ||
-          case when exists (
-            select 1 from ${messages} im
-            where im.thread_id = ${threads.id} and im.is_from_user = false
-          ) then array['INBOX']::text[] else array[]::text[] end
+          case when ${hasInboundSql()} then array['INBOX']::text[] else array[]::text[] end
         ) as l
         order by l
       )`;

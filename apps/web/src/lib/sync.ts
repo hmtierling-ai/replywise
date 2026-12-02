@@ -2,6 +2,7 @@ import "server-only";
 import { createGmailApi, createGmailModifyApi, type GmailApiOptions } from "@replywise/mail";
 import type { SyncDeps, TrashDeps } from "@replywise/sync";
 import { getEnv } from "./env";
+import { getLogger } from "./logger";
 import { getMailboxDeps } from "./mailbox";
 
 /** Gmail origin override for e2e (loopback only; validated by the env schema). */
@@ -34,5 +35,6 @@ export function getTrashDeps(): TrashDeps {
   return {
     ...getMailboxDeps(),
     gmailModify: (accessToken) => createGmailModifyApi(accessToken, gmailOrigin()),
+    logger: getLogger(),
   };
 }

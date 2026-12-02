@@ -364,6 +364,26 @@ export interface ClassificationSource {
   messages: Array<typeof messages.$inferSelect>;
 }
 
+/**
+ * Worker-only: the thread is still one the classification scan would pick, i.e. in the INBOX, not
+ * trashed and not Other (the same helpers as the scan). Checked again before the paid call, since
+ * the user may trash or Gmail may refile the thread between scan and job.
+ */
+export async function isThreadClassifiable(db: DbExecutor, threadId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: threads.id })
+    .from(threads)
+    .where(
+      and(
+        eq(threads.id, threadId),
+        sql`${threads.providerLabels} @> array['INBOX']::text[]`,
+        notTrashedSql(threads.providerLabels),
+        sql`not ${otherThreadSql(threads.id, threads.providerLabels)}`,
+      ),
+    );
+  return row !== undefined;
+}
+
 /** Worker-only (trusted id from a job payload): the thread, its owner and its messages. */
 export async function getThreadForClassification(
   db: DbExecutor,
