@@ -51,8 +51,14 @@ export function otherThreadSql(threadId: AnyColumn | SQL, labels: AnyColumn | SQ
     ))`;
 }
 
+/** Gmail's Trash label: trashed threads leave every list (spec M8 §2.3). */
+export function notTrashedSql(labels: AnyColumn | SQL): SQL {
+  return sql`not (${labels} @> array['TRASH']::text[])`;
+}
+
 const notOther = () => sql`not ${otherThreadSql(threads.id, threads.providerLabels)}`;
-const inInbox = () => arrayContains(threads.providerLabels, ["INBOX"]);
+const inInbox = () =>
+  sql`(${arrayContains(threads.providerLabels, ["INBOX"])} and ${notTrashedSql(threads.providerLabels)})`;
 
 /** Select shape of `InboxThread` (threads + mailbox address + optional insight). */
 export const threadListColumns = {
@@ -107,7 +113,7 @@ export async function listSentThreads(
   return selectThreads(
     db,
     userId,
-    [arrayContains(threads.providerLabels, ["SENT"])],
+    [arrayContains(threads.providerLabels, ["SENT"]), notTrashedSql(threads.providerLabels)],
     options.limit ?? 50,
   );
 }

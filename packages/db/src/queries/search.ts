@@ -2,7 +2,7 @@ import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import type { DbExecutor } from "../client";
 import { threadInsights } from "../schema/ai";
 import { mailAccounts, threads } from "../schema/mail";
-import { type InboxThread, otherThreadSql, threadListColumns } from "./threads";
+import { type InboxThread, notTrashedSql, otherThreadSql, threadListColumns } from "./threads";
 
 export const SEARCH_MIN_CHARS = 2;
 export const SEARCH_MAX_CHARS = 200;
@@ -44,6 +44,7 @@ export async function searchThreads(
     .where(
       and(
         eq(mailAccounts.userId, userId),
+        notTrashedSql(threads.providerLabels),
         or(
           ilike(threads.subject, pattern),
           ilike(threads.snippet, pattern),

@@ -12,7 +12,9 @@ export type AuditAction =
   | "draft.send_scheduled"
   | "draft.send_undone"
   | "draft.sent"
-  | "draft.send_failed";
+  | "draft.send_failed"
+  | "threads.trashed"
+  | "threads.untrashed";
 
 export interface AuditEntry {
   userId: string;
