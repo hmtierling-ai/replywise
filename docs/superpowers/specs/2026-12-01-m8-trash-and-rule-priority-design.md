@@ -73,7 +73,14 @@ Precedence (first match wins):
 - `thread_insights` gains `source` (`'rules' | 'ai'`, text with a CHECK constraint; migration sets existing rows to `'ai'`). The UI may show a small "AI" or "Rule" marker on the reasons.
 - Summarize and Generate are unchanged.
 
-## 4. Testing
+## 4. Plan-time clarifications (2026-12-02)
+
+- §2.3 untrash restores `INBOX` only for threads that contain inbound mail, so Sent-only threads never land in the inbox.
+- §3.2 switching to Rules re-scores the user's newest 1000 INBOX non-Other threads in one transaction. Users whose preference is Rules but who still have older AI-sourced insights (all existing users, since Rules is the default) are converged by the minutely scan: each run re-scores up to 200 of their AI-sourced INBOX threads by rules.
+- §3.3 `thread_insights.ai_provider` becomes nullable, with a CHECK requiring it when `source = 'ai'`.
+- Auto-draft stays tied to AI classification; under Rules it does not run.
+
+## 5. Testing
 - Unit: `prioritizeByRules` table tests (every rule, precedence, automated-sender patterns, accent-insensitive terms, Cc-only); Gmail trash/untrash client; action input validation and code mapping; rate-limit.
 - Integration (Postgres): ownership and scope checks (user A cannot trash user B's threads; mailbox without `gmail.modify` refused); `send_in_progress` refusal; local label update; rules written during sync with `source='rules'`; switching settings recomputes; scan enqueues nothing under Rules.
 - e2e (fake Gmail): delete from thread view + Undo; bulk delete in Other; disabled hint for a mailbox without `gmail.modify`; Settings toggle shows rule-based categories.
