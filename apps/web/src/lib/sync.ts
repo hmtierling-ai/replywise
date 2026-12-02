@@ -1,6 +1,6 @@
 import "server-only";
-import { createGmailApi, type GmailApiOptions } from "@replywise/mail";
-import type { SyncDeps } from "@replywise/sync";
+import { createGmailApi, createGmailModifyApi, type GmailApiOptions } from "@replywise/mail";
+import type { SyncDeps, TrashDeps } from "@replywise/sync";
 import { getEnv } from "./env";
 import { getMailboxDeps } from "./mailbox";
 
@@ -26,5 +26,13 @@ export function getGmailSearchDeps(): SyncDeps {
     ...getMailboxDeps(),
     gmail: (accessToken) =>
       createGmailApi(accessToken, { ...gmailOrigin(), unitsPerSecond: 200, maxRetries: 1 }),
+  };
+}
+
+/** Trash and Undo (spec M8 §2.3): the gmail.modify client, pointed at the e2e fake when set. */
+export function getTrashDeps(): TrashDeps {
+  return {
+    ...getMailboxDeps(),
+    gmailModify: (accessToken) => createGmailModifyApi(accessToken, gmailOrigin()),
   };
 }

@@ -108,3 +108,50 @@ describe("getLimiterStore lock", () => {
     await expect(getLimiterStore().removeIfEquals("lock", "tok")).resolves.toBe(false);
   });
 });
+
+describe("getLimiterStore incrementBy", () => {
+  function storeWith(results: Array<[Error | null, unknown]> | null) {
+    const calls: unknown[][] = [];
+    const multi = {
+      incrby: (...args: unknown[]) => {
+        calls.push(["incrby", ...args]);
+        return multi;
+      },
+      pexpire: (...args: unknown[]) => {
+        calls.push(["pexpire", ...args]);
+        return multi;
+      },
+      exec: async () => results,
+    };
+    (globalThis as { replywiseLimiterRedis?: unknown }).replywiseLimiterRedis = {
+      status: "ready",
+      multi: () => multi,
+    };
+    return { store: getLimiterStore(), calls };
+  }
+  afterEach(() => {
+    delete (globalThis as { replywiseLimiterRedis?: unknown }).replywiseLimiterRedis;
+  });
+
+  it("adds the amount with INCRBY and sets the TTL", async () => {
+    const { store, calls } = storeWith([
+      [null, 12],
+      [null, 1],
+    ]);
+    await expect(store.incrementBy("k", 5, 120_000)).resolves.toBe(12);
+    expect(calls).toEqual([
+      ["incrby", "k", 5],
+      ["pexpire", "k", 120_000],
+    ]);
+  });
+
+  it("fails closed when INCRBY reports an error or no result", async () => {
+    await expect(
+      storeWith([
+        [new Error("WRONGTYPE"), null],
+        [null, 1],
+      ]).store.incrementBy("k", 1, 1_000),
+    ).rejects.toThrow();
+    await expect(storeWith(null).store.incrementBy("k", 1, 1_000)).rejects.toThrow();
+  });
+});
