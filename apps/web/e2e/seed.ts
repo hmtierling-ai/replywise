@@ -42,6 +42,7 @@ export async function withSeed<T>(
         labels?: string[];
         replied?: boolean;
         to?: string;
+        providerThreadId?: string;
       },
     ) => Promise<string>;
     insight: (
@@ -135,7 +136,8 @@ export async function withSeed<T>(
           .insert(threads)
           .values({
             mailAccountId,
-            providerThreadId: `seed-${Math.random().toString(36).slice(2)}`,
+            providerThreadId:
+              input.providerThreadId ?? `seed-${Math.random().toString(36).slice(2)}`,
             subject: input.subject,
             snippet: input.snippet,
             participants: [{ name: "Ada Lovelace", address: from }],

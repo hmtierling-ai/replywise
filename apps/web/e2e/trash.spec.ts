@@ -20,7 +20,12 @@ test("Delete in the thread view moves it to Trash, returns to the list and Undo 
   const email = await signUp(page);
   await withSeed(async (seed) => {
     const box = await seed.gmailMailbox(email);
-    await seed.thread(box, { subject: "Old newsletter", snippet: "Read me", text: "Hello" });
+    await seed.thread(box, {
+      subject: "Old newsletter",
+      snippet: "Read me",
+      text: "Hello",
+      providerThreadId: "gm-old-newsletter",
+    });
   });
   await page.goto("/inbox");
   const main = page.getByRole("main");
@@ -32,22 +37,26 @@ test("Delete in the thread view moves it to Trash, returns to the list and Undo 
   const toast = page.getByRole("status").filter({ hasText: "Moved to Trash" });
   await expect(toast).toBeVisible();
   await expect(main.getByRole("link", { name: /Old newsletter/ })).toHaveCount(0);
-  expect(fake.trashed).toHaveLength(1);
+  await expect.poll(() => fake.trashed).toEqual(["gm-old-newsletter"]);
 
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Restored from Trash" })).toBeVisible();
   await expect(main.getByRole("link", { name: /Old newsletter/ })).toBeVisible();
-  expect(fake.untrashed).toEqual(fake.trashed);
+  await expect.poll(() => fake.untrashed).toEqual(["gm-old-newsletter"]);
 });
 
 test("Delete selected in Other moves several conversations at once", async ({ page }) => {
   const email = await signUp(page);
   await withSeed(async (seed) => {
     const box = await seed.gmailMailbox(email);
-    for (const subject of ["Weekly sale", "Flash deal"]) {
+    for (const [subject, providerThreadId] of [
+      ["Weekly sale", "gm-weekly-sale"],
+      ["Flash deal", "gm-flash-deal"],
+    ] as const) {
       await seed.thread(box, {
         subject,
         snippet: "Offer",
+        providerThreadId,
         labels: ["CATEGORY_PROMOTIONS", "INBOX"],
       });
     }
@@ -57,12 +66,17 @@ test("Delete selected in Other moves several conversations at once", async ({ pa
   await expect(main.getByText("Weekly sale")).toBeVisible();
   await main.getByRole("checkbox", { name: "Select all on this page" }).check();
   await main.getByRole("button", { name: "Delete selected" }).click();
-  await expect(
-    page.getByRole("status").filter({ hasText: "2 conversations moved to Trash" }),
-  ).toBeVisible();
+  const toast = page.getByRole("status").filter({ hasText: "2 conversations moved to Trash" });
+  await expect(toast).toBeVisible();
   await expect(main.getByText("Weekly sale")).toHaveCount(0);
   await expect(main.getByText("Flash deal")).toHaveCount(0);
-  expect(fake.trashed).toHaveLength(2);
+  await expect.poll(() => [...fake.trashed].sort()).toEqual(["gm-flash-deal", "gm-weekly-sale"]);
+
+  // Untrash is not rate limited, so Undo works right after a bulk delete.
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(main.getByText("Weekly sale")).toBeVisible();
+  await expect(main.getByText("Flash deal")).toBeVisible();
+  await expect.poll(() => [...fake.untrashed].sort()).toEqual(["gm-flash-deal", "gm-weekly-sale"]);
 });
 
 test("a Gmail mailbox without gmail.modify explains how to allow deleting", async ({ page }) => {
@@ -85,9 +99,17 @@ test("a Gmail mailbox without gmail.modify explains how to allow deleting", asyn
 
   await page.goto("/inbox");
   await expect(page.getByRole("checkbox", { name: "Select Contract" })).toBeDisabled();
-  await expect(page.getByRole("link", { name: "Reconnect Gmail to allow deleting" })).toBeVisible();
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Reconnect Gmail to allow deleting" }).first(),
+  ).toBeVisible();
 
   await page.goto("/settings/mailboxes");
   await expect(page.getByRole("button", { name: "Reconnect" })).toBeVisible();
+
+  // The # shortcut does nothing while deleting is not allowed.
+  await page.goto(`/thread/${threadId}`);
+  await expect(page.getByRole("button", { name: "Delete", exact: true })).toBeDisabled();
+  await page.keyboard.press("#");
+  await expect(page.getByRole("status").filter({ hasText: "Moved to Trash" })).toHaveCount(0);
   expect(fake.trashed).toEqual([]);
 });
