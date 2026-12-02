@@ -1,3 +1,4 @@
+import { GMAIL_MODIFY_SCOPE } from "@replywise/core";
 import { getJson, ProviderHttpError, postForm, tokenGrantFrom } from "./http";
 import type { FetchLike, MailOAuthProvider } from "./types";
 
@@ -9,6 +10,8 @@ const PROFILE_URL = "https://gmail.googleapis.com/gmail/v1/users/me/profile";
 export const GMAIL_SCOPES = [
   "https://www.googleapis.com/auth/gmail.readonly",
   "https://www.googleapis.com/auth/gmail.compose",
+  // Trash and Undo only (spec M8 §2.1); nothing is ever deleted permanently.
+  GMAIL_MODIFY_SCOPE,
 ] as const;
 
 export interface GmailOAuthConfig {

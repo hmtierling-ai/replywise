@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { isMailProviderId, pickReplyTarget, replySubject } from "./mail";
+import {
+  canTrashMailbox,
+  GMAIL_MODIFY_SCOPE,
+  isMailProviderId,
+  pickReplyTarget,
+  replySubject,
+} from "./mail";
 
 describe("isMailProviderId", () => {
   it("accepts the supported providers only", () => {
@@ -36,5 +42,23 @@ describe("replySubject", () => {
     expect(replySubject("Contract")).toBe("Re: Contract");
     expect(replySubject("RE: Contract")).toBe("RE: Contract");
     expect(replySubject("A\r\nB ")).toBe("Re: A B");
+  });
+});
+
+describe("canTrashMailbox", () => {
+  it("needs a Gmail mailbox whose stored grant includes gmail.modify", () => {
+    expect(canTrashMailbox({ provider: "gmail", grantedScopes: [GMAIL_MODIFY_SCOPE] })).toBe(true);
+    expect(
+      canTrashMailbox({
+        provider: "gmail",
+        grantedScopes: [
+          "https://www.googleapis.com/auth/gmail.readonly",
+          "https://www.googleapis.com/auth/gmail.compose",
+        ],
+      }),
+    ).toBe(false);
+    expect(canTrashMailbox({ provider: "outlook", grantedScopes: [GMAIL_MODIFY_SCOPE] })).toBe(
+      false,
+    );
   });
 });
