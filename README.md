@@ -98,7 +98,7 @@ when you open an older thread. Replywise reads your mail and saves drafts; it ne
 
 Add your own Anthropic API key in **Settings → AI**. Replywise checks it against the Anthropic API, stores it encrypted, and shows only its last four characters.
 
-The worker scans every minute for inbox threads whose newest message arrived in the last 7 days and isn't yours. It classifies each one once per new message with your key: urgency and importance from 1 to 5, whether it needs a reply, and up to three plain-text reasons. The thread then appears under Urgent, Important, Needs Reply, Informational or Low Priority.
+Replywise sorts the inbox into Urgent, Important, Needs Reply, Informational and Low Priority. **Rules** are the default for everyone (Settings → AI → Priority): free, instant and computed during sync from Gmail's labels (Important, starred), whether the mail was sent to you or only copied to you, automated senders (noreply, notifications, …), urgency words in the subject (urgent, ASAP, today, deadline, and Portuguese urgente, hoje, prazo) and whether you have written to the sender before. Choose **AI** to have the worker classify instead: it scans every minute for inbox threads whose newest message arrived in the last 7 days and isn't yours, and classifies each one once per new message with your key (urgency and importance from 1 to 5, whether it needs a reply, and up to three reasons). Under AI, a rule never overwrites an AI insight for the same newest message. Switching to Rules re-scores your newest 1000 inbox threads at once, and threads already scored by AI converge to rules automatically, up to 200 a minute. Auto-draft for Needs Reply runs only with AI.
 
 - Default model: Claude Opus 5.5 (low effort). Claude Haiku 5.5 is available in Settings for much lower cost.
 - Usage per task and model, with an estimate, is shown in Settings → AI.
@@ -122,7 +122,14 @@ Open a thread and click **Summarize** for a short AI summary, or choose a tone, 
 - **Other.** Gmail's Promotions, Social and Updates mail you never replied to is kept out of All mail and the AI tabs, is never auto-classified, and is listed under **Other** (with tab filters). Other lists inbox threads only; archived Promotions/Social/Updates mail is still found through search.
 - **Search.** Press `/` (or use the box above the list) to search subjects, senders and previews of everything synced. **Search all of Gmail** runs your query (Gmail syntax) against the mailbox and lets you **Import** an older thread; it is limited to 30 requests per minute per user, shared by searches and imports. Message bodies are not searched locally.
 
-No new Google scope is needed: `gmail.compose` already allows sending drafts.
+No new Google scope is needed for sending: `gmail.compose` already allows sending drafts.
+
+## Trash (M8)
+
+- **Gmail only.** **Delete** in a thread, or tick up to 50 rows and use **Delete selected** in All mail, the AI tabs, Other, Sent and search results; `#` does the same (ignored while typing). Conversations move to Gmail's **Trash** (recoverable there for 30 days); **Undo** stays available for 10 seconds. Nothing is ever deleted permanently.
+- Replywise asks Google for `gmail.modify` for this. Mailboxes connected before M8 keep syncing, drafting and sending; until you click **Reconnect** once in Settings → Mailboxes, their delete controls show "Reconnect Gmail to allow deleting".
+- A thread is hidden only when it is in Trash and no longer in the inbox. Trashing a single message in Gmail keeps the conversation visible.
+- A thread with a scheduled or in-progress send cannot be deleted: cancel the send first. Undo is not rate-limited; deleting is limited to 60 threads per minute per user.
 
 ## Limits and hardening (M7a)
 

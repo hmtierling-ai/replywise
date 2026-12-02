@@ -124,3 +124,20 @@ The final whole-branch review verdict was "ready to merge with fixes"; the fixes
 - e2e uses `replywise_test` and Redis db 1. `pnpm test:int` and e2e share `replywise_test` and must never run at the same time. `cleanup:e2e` does a dry run by default; `--apply` deletes `…@example.com` users and their audit rows from the dev database.
 - Deferred to M7b: KMS key provider, error tracking, Railway deployment, and encrypting tokens outside the row lock.
 - Postponed: category calibration.
+
+## M8 decisions to revisit
+
+- Rule scores (urgency, importance, needsReply): urgent (4, 4, nr), important (2, 4, nr), needs_reply (2, 3, true), informational (1, 2, false), low (1, 1, false). Each derives its own category through `deriveCategory`, so `markThreadAnswered` works on rule rows unchanged.
+- `thread_insights.source` ('rules' | 'ai', text + CHECK) and `user_preferences.prioritization` ('rules' default) arrive in migration 0005 without enum values (55P04). Rule rows have no `ai_provider`; a CHECK requires it for AI rows.
+- Rules run inside `persistThreads` for every stored thread that is in INBOX, not Other, and whose newest message is inbound; under AI they keep an AI row for the same newest message. Existing users start on Rules but their old AI rows stay until the thread's next sync, a switch to Rules, or convergence (up to 200 a minute).
+- Switching to Rules recomputes the newest 1000 candidate threads in the request (one transaction). Auto-draft remains tied to AI classification.
+- Trash: `moveThreads` in `@replywise/sync`, concurrency 5, local labels updated right after Gmail answers. Untrash restores INBOX only when the thread has inbound mail. The 60/min limit counts deletes only (Undo is not rate-limited); a request is counted up front (one INCRBY) and refused whole when it would pass 60.
+- A thread is hidden only when it is in Trash and no longer in INBOX, so trashing a single message in Gmail keeps the conversation visible. Threads with a scheduled or in-progress send cannot be deleted.
+- The thread view returns to the last list stored in sessionStorage (`rw:last-list`), default /inbox. The Undo toast lives in the `(app)` layout.
+- Deferred minor review items:
+  - Rules: `.slice(0,80)` can split surrogate pairs (display only); no derive-category case for urgent via a known correspondent in Cc only; IMPORTANT/STARRED are bare literals.
+  - Scan and convergence: switching to Rules mid-call can leave one AI row (self-heals through convergence; add a comment); no scan test for a user without a `user_preferences` row; the index is built non-concurrently (fine at this size); `applyRuleInsights`/converge log candidates rather than rows written (over-reports); the converge query cost grows with AI rows (monitor); no id tie-break in ordering; O(n^2) map spread.
+  - Persist: no explicit test that user-last threads are skipped, and no rollback test; a thread leaving INBOX keeps its old rule row (harmless, since trashed threads leave lists through labels).
+  - Settings: a test title overclaims ("says re-sorted"); no unit test for the banner matrix or marker (covered in e2e); the marker treats any non-"rules" value as AI; "re-sorted" copy shows even when already on Rules.
+  - Trash API: the 500-error test does not assert status/rateLimited; a send_in_progress race is accepted (millisecond window); a late relabel DB error loses the outcome; non-string ids are dropped silently; the gmail_error test does not assert the log; the audit-failure path is untested; a PEXPIRE failure is ignored (inherited); gaps remain in the token-once-per-mailbox, two-mailbox mixed reauth and broken/revoked label tests; the undo test does not assert the setup trash result, and limiter-not-called is checked through incrementBy.
+  - Web: no positive `canTrash` test at the sync layer; the e2e "new users" test does not check rule-sorting.
