@@ -1,10 +1,16 @@
 import { CLASSIFICATION_MODELS, estimateCostUsd } from "@replywise/core";
-import { getAiCredentialSummary, getClassificationModel, summarizeAiUsage } from "@replywise/db";
+import {
+  getAiCredentialSummary,
+  getClassificationModel,
+  getPrioritization,
+  summarizeAiUsage,
+} from "@replywise/db";
 import { connection } from "next/server";
 import {
   deleteAiKeyAction,
   saveAiKeyAction,
   setClassificationModelAction,
+  setPrioritizationAction,
 } from "@/app/(app)/settings/ai/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +26,21 @@ const STATUS = {
   unverified: { label: "Unverified", variant: "outline" },
 } as const;
 
+const PRIORITY_OPTIONS = [
+  {
+    value: "rules",
+    label: "Rules (free)",
+    description:
+      "Sorted instantly from Gmail's labels, who wrote and whether the mail was sent to you. No AI calls.",
+  },
+  {
+    value: "ai",
+    label: "AI",
+    description:
+      "Your Anthropic key classifies new inbox mail from the last 7 days. Anthropic bills your key.",
+  },
+] as const;
+
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const usd = (n: number) => (n < 0.01 ? "< $0.01" : `$${n.toFixed(2)}`);
 
@@ -27,15 +48,49 @@ export async function AiSettings() {
   const user = await requireUser();
   await connection();
   const db = getDb();
-  const [credential, model, usage] = await Promise.all([
+  const [credential, model, usage, prioritization] = await Promise.all([
     getAiCredentialSummary(db, user.id),
     getClassificationModel(db, user.id),
     summarizeAiUsage(db, user.id, new Date(Date.now() - THIRTY_DAYS_MS)),
+    getPrioritization(db, user.id),
   ]);
 
   return (
     <div className="mt-8 flex flex-col gap-8">
-      <section aria-labelledby="ai-key-heading" className="flex flex-col gap-3">
+      <section aria-labelledby="ai-priority-heading" className="flex flex-col gap-3">
+        <h2 id="ai-priority-heading" className="text-sm font-medium">
+          Priority
+        </h2>
+        <form action={setPrioritizationAction} className="flex flex-col gap-3">
+          <fieldset className="flex flex-col gap-2">
+            <legend className="sr-only">Priority</legend>
+            {PRIORITY_OPTIONS.map((option) => (
+              <label key={option.value} className="flex items-start gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="prioritization"
+                  value={option.value}
+                  defaultChecked={option.value === prioritization}
+                  className="mt-1"
+                />
+                <span>
+                  <span className="font-medium">{option.label}</span>
+                  <span className="block text-muted-foreground">{option.description}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <div>
+            <Button type="submit" variant="outline" size="sm">
+              Save priority
+            </Button>
+          </div>
+        </form>
+      </section>
+      <section
+        aria-labelledby="ai-key-heading"
+        className="flex flex-col gap-3 border-t border-border pt-6"
+      >
         <h2 id="ai-key-heading" className="text-sm font-medium">
           Anthropic API key
         </h2>

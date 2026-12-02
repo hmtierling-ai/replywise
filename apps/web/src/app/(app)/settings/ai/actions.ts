@@ -1,6 +1,12 @@
 "use server";
 
-import { isAiModel, isClassificationModel, REPLY_TONES, type ReplyTone } from "@replywise/core";
+import {
+  isAiModel,
+  isClassificationModel,
+  isPrioritization,
+  REPLY_TONES,
+  type ReplyTone,
+} from "@replywise/core";
 import { aad } from "@replywise/crypto";
 import {
   deleteAiCredential,
@@ -8,6 +14,7 @@ import {
   saveAiCredential,
   setClassificationModel,
   setWritingPreferences,
+  switchPrioritization,
 } from "@replywise/db";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -91,4 +98,16 @@ export async function saveWritingPreferencesAction(formData: FormData): Promise<
     replyLanguage: language ? language.slice(0, 35) : null,
   });
   redirect(`${AI_PATH}?saved=writing`);
+}
+
+/**
+ * Inbox priority (spec M8 §3.3). Switching to Rules re-scores the inbox in this request; switching
+ * to AI lets the next classification scan take over (with a valid key).
+ */
+export async function setPrioritizationAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const value = String(formData.get("prioritization") ?? "");
+  if (!isPrioritization(value)) redirect(`${AI_PATH}?error=invalid_priority`);
+  await switchPrioritization(getDb(), user.id, value);
+  redirect(`${AI_PATH}?saved=priority_${value}`);
 }
