@@ -153,9 +153,9 @@ export function ThreadRows({
     mailboxes.filter((m) => m.provider === "gmail" && !canTrashMailbox(m)).map((m) => m.id),
   );
   const trashableIds = threads.filter((t) => trashableBoxes.has(t.mailAccountId)).map((t) => t.id);
-  const showReconnectHint = threads.some((t) => reconnectBoxes.has(t.mailAccountId));
+  const reconnectIds = threads.filter((t) => reconnectBoxes.has(t.mailAccountId)).map((t) => t.id);
   return (
-    <ThreadSelection trashableIds={trashableIds} showReconnectHint={showReconnectHint}>
+    <ThreadSelection trashableIds={trashableIds} reconnectIds={reconnectIds}>
       <ul className="divide-y divide-border">
         {threads.map((thread) => (
           <li key={thread.id} className="flex items-stretch">
@@ -163,7 +163,13 @@ export function ThreadRows({
             <Link
               href={`/thread/${thread.id}`}
               data-unread={thread.isUnread ? "true" : "false"}
-              className="flex min-w-0 flex-1 flex-col gap-0.5 py-3 pr-4 pl-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:pr-6"
+              className={cn(
+                "flex min-w-0 flex-1 flex-col gap-0.5 py-3 pr-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:pr-6",
+                // Rows without a checkbox (not Gmail) keep the list's usual left padding.
+                trashableBoxes.has(thread.mailAccountId) || reconnectBoxes.has(thread.mailAccountId)
+                  ? "pl-3"
+                  : "pl-4 sm:pl-6",
+              )}
             >
               <div className="flex items-baseline gap-3">
                 {thread.isUnread ? (

@@ -29,7 +29,10 @@ export function useKeyShortcut(key: string, handler: () => void, enabled = true)
     if (!enabled) return;
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented) return;
-      if (event.key !== key || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key !== key || event.metaKey) return;
+      // Windows reports AltGr (needed to type # on many layouts) as Ctrl+Alt.
+      const altGraph = event.getModifierState?.("AltGraph") ?? false;
+      if ((event.ctrlKey || event.altKey) && !altGraph) return;
       if (isTypingTarget(event.target)) return;
       event.preventDefault();
       latest.current();

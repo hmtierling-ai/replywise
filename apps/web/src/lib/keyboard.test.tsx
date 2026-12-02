@@ -53,6 +53,38 @@ describe("useKeyShortcut guards", () => {
   });
 });
 
+describe("useKeyShortcut on AltGr layouts", () => {
+  it("fires for AltGr (reported as Ctrl+Alt on Windows) but not for real Ctrl+Alt", () => {
+    const onHash = vi.fn();
+    render(<Shortcut onHash={onHash} />);
+    const altGr = new KeyboardEvent("keydown", {
+      key: "#",
+      ctrlKey: true,
+      altKey: true,
+      cancelable: true,
+    });
+    Object.defineProperty(altGr, "getModifierState", {
+      value: (name: string) => name === "AltGraph",
+    });
+    window.dispatchEvent(altGr);
+    expect(onHash).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "#", ctrlKey: true, altKey: true, cancelable: true }),
+    );
+    const altGrWithMeta = new KeyboardEvent("keydown", {
+      key: "#",
+      ctrlKey: true,
+      altKey: true,
+      metaKey: true,
+    });
+    Object.defineProperty(altGrWithMeta, "getModifierState", {
+      value: (name: string) => name === "AltGraph",
+    });
+    window.dispatchEvent(altGrWithMeta);
+    expect(onHash).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("isTypingTarget", () => {
   it("treats text fields and editable content as typing", () => {
     const text = document.createElement("input");

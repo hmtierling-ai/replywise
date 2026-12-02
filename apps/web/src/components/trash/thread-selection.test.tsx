@@ -5,21 +5,32 @@ import { lastListPath } from "@/lib/last-list";
 import { RowCheckbox, ThreadSelection } from "./thread-selection";
 import { TrashToastProvider } from "./trash-toast";
 
-const { trashThreadsAction, refresh } = vi.hoisted(() => ({
+const { trashThreadsAction, refresh, location } = vi.hoisted(() => ({
   trashThreadsAction: vi.fn(),
   refresh: vi.fn(),
+  location: { pathname: "/inbox", search: "" },
 }));
 vi.mock("@/app/(app)/thread/trash-actions", () => ({
   trashThreadsAction,
   untrashThreadsAction: vi.fn(),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh, push: vi.fn() }),
+  usePathname: () => location.pathname,
+  useSearchParams: () => new URLSearchParams(location.search),
+}));
 
-function renderList(trashableIds: string[] = ["a", "b"], showReconnectHint = false) {
-  render(
+function List({
+  trashableIds = ["a", "b"],
+  reconnectIds = [],
+}: {
+  trashableIds?: string[];
+  reconnectIds?: string[];
+}) {
+  return (
     <TrashToastProvider>
       <input aria-label="Notes" />
-      <ThreadSelection trashableIds={trashableIds} showReconnectHint={showReconnectHint}>
+      <ThreadSelection trashableIds={trashableIds} reconnectIds={reconnectIds}>
         <ul>
           {["a", "b", "c"].map((id) => (
             <li key={id}>
@@ -28,20 +39,25 @@ function renderList(trashableIds: string[] = ["a", "b"], showReconnectHint = fal
           ))}
         </ul>
       </ThreadSelection>
-    </TrashToastProvider>,
+    </TrashToastProvider>
   );
+}
+
+function renderList(props: { trashableIds?: string[]; reconnectIds?: string[] } = {}) {
+  return render(<List {...props} />);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   window.sessionStorage.clear();
+  location.pathname = "/inbox";
+  location.search = "";
 });
 
 describe("ThreadSelection", () => {
   it("selects every deletable row on the page and deletes them", async () => {
     trashThreadsAction.mockResolvedValue({ trashed: ["a", "b"], failed: [] });
     renderList();
-    expect(screen.getByRole("checkbox", { name: "Select Thread c" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Delete selected" })).toBeDisabled();
     await userEvent.click(screen.getByRole("checkbox", { name: "Select all on this page" }));
     await userEvent.click(screen.getByRole("button", { name: "Delete selected" }));
@@ -50,6 +66,11 @@ describe("ThreadSelection", () => {
       expect(screen.getByRole("status")).toHaveTextContent("2 conversations moved to Trash"),
     );
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("shows no checkbox for rows of mailboxes that are not Gmail", () => {
+    renderList();
+    expect(screen.queryByRole("checkbox", { name: "Select Thread c" })).toBeNull();
   });
 
   it("deletes the selection with #, but not while typing", async () => {
@@ -68,7 +89,7 @@ describe("ThreadSelection", () => {
   });
 
   it("links to Settings → Mailboxes when a mailbox must be reconnected", () => {
-    renderList([], true);
+    renderList({ trashableIds: ["a"], reconnectIds: ["b"] });
     expect(screen.getByRole("link", { name: "Reconnect Gmail to allow deleting" })).toHaveAttribute(
       "href",
       "/settings/mailboxes",
@@ -76,11 +97,32 @@ describe("ThreadSelection", () => {
     expect(screen.getByRole("button", { name: "Delete selected" })).toHaveAccessibleDescription(
       "Reconnect Gmail to allow deleting",
     );
+    const blocked = screen.getByRole("checkbox", { name: "Select Thread b" });
+    expect(blocked).toBeDisabled();
+    expect(blocked).toHaveAccessibleDescription("Reconnect Gmail to allow deleting");
+    expect(screen.getByRole("checkbox", { name: "Select Thread a" })).not.toHaveAttribute(
+      "aria-describedby",
+    );
   });
 
   it("remembers the list the user is on", () => {
-    window.history.pushState({}, "", "/other?tab=social");
+    location.pathname = "/other";
+    location.search = "tab=social";
     renderList();
     expect(lastListPath()).toBe("/other?tab=social");
+  });
+
+  it("follows in-place navigation: remembers the new list and clears the selection", async () => {
+    location.pathname = "/other";
+    const { rerender } = renderList();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select Thread a" }));
+    expect(screen.getByRole("checkbox", { name: "Select Thread a" })).toBeChecked();
+    location.search = "tab=social";
+    rerender(<List />);
+    expect(lastListPath()).toBe("/other?tab=social");
+    await waitFor(() =>
+      expect(screen.getByRole("checkbox", { name: "Select Thread a" })).not.toBeChecked(),
+    );
+    expect(screen.getByRole("button", { name: "Delete selected" })).toBeDisabled();
   });
 });

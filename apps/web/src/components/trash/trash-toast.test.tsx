@@ -58,6 +58,24 @@ describe("TrashToastProvider", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it("announces through a live region that is mounted before any toast", () => {
+    const { container } = render(
+      <TrashToastProvider>
+        <Trigger trashed={["a"]} />
+      </TrashToastProvider>,
+    );
+    const live = container.querySelector('[aria-live="polite"]');
+    expect(live).not.toBeNull();
+    expect(live).toHaveAttribute("aria-atomic", "true");
+    expect(live).not.toHaveAttribute("role");
+    expect(live).toHaveTextContent(/^$/);
+    fireEvent.click(screen.getByRole("button", { name: "go" }));
+    expect(container.querySelector('[aria-live="polite"]')).toBe(live);
+    expect(live).toHaveTextContent("Moved to Trash");
+    // The visible toast stays findable by role but does not announce a second time.
+    expect(screen.getByRole("status")).toHaveAttribute("aria-live", "off");
+  });
+
   it("offers no Undo when nothing moved", () => {
     render(
       <TrashToastProvider>

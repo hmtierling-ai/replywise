@@ -88,8 +88,17 @@ export function TrashToastProvider({ children }: { children: ReactNode }) {
   return (
     <TrashToastContext value={api}>
       {children}
+      {/* Always mounted, so screen readers reliably announce text that appears in it. */}
+      <div aria-live="polite" aria-atomic="true" className="sr-only">
+        {toast?.message ?? ""}
+      </div>
       {toast ? (
-        <div role="status" className="fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
+        // role=status keeps the toast findable; aria-live=off avoids a second announcement.
+        <div
+          role="status"
+          aria-live="off"
+          className="fixed inset-x-0 bottom-4 z-50 flex justify-center px-4"
+        >
           <div className="flex items-center gap-3 rounded-md border border-border bg-background px-4 py-2 text-sm shadow-lg">
             <span>{toast.message}</span>
             {toast.undoIds.length > 0 ? (

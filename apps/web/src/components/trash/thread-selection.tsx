@@ -2,7 +2,7 @@
 
 import { TRASH_MAX_THREADS } from "@replywise/core";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   createContext,
   type ReactNode,
@@ -22,33 +22,45 @@ import { useTrashToast } from "./trash-toast";
 interface Selection {
   selected: ReadonlySet<string>;
   trashable: ReadonlySet<string>;
+  /** Gmail rows whose mailbox must be reconnected: disabled checkbox tied to the hint. */
+  reconnect: ReadonlySet<string>;
   toggle(id: string, on: boolean): void;
 }
 
 const SelectionContext = createContext<Selection | null>(null);
 
+const HINT_ID = "list-trash-reconnect-hint";
+
 /**
  * Row selection and "Delete selected" for one page of threads (spec M8 §2.4). `trashableIds` are
- * the rows of Gmail mailboxes with gmail.modify; other rows show a disabled checkbox.
+ * the rows of Gmail mailboxes with gmail.modify; `reconnectIds` the Gmail rows whose mailbox lacks
+ * it (disabled checkbox plus the reconnect hint). Rows in neither list (not Gmail) get no checkbox.
  */
 export function ThreadSelection({
   trashableIds,
-  showReconnectHint,
+  reconnectIds,
   children,
 }: {
   trashableIds: string[];
-  showReconnectHint: boolean;
+  reconnectIds: string[];
   children: ReactNode;
 }) {
   const router = useRouter();
   const { showTrashResult, showMessage } = useTrashToast();
   const trashable = useMemo(() => new Set(trashableIds), [trashableIds]);
+  const reconnect = useMemo(() => new Set(reconnectIds), [reconnectIds]);
+  const showReconnectHint = reconnect.size > 0;
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [busy, setBusy] = useState(false);
+  const pathname = usePathname();
+  const query = useSearchParams().toString();
+  const listPath = query ? `${pathname}?${query}` : pathname;
 
+  // Also on in-place navigation (e.g. another Other tab): remember it, start a fresh selection.
   useEffect(() => {
-    rememberListPath(`${window.location.pathname}${window.location.search}`);
-  }, []);
+    rememberListPath(listPath);
+    setSelected(new Set());
+  }, [listPath]);
 
   // After a refresh, forget rows that left the page.
   useEffect(() => {
@@ -85,7 +97,10 @@ export function ThreadSelection({
 
   useKeyShortcut("#", () => void deleteSelected(), selected.size > 0);
 
-  const value = useMemo(() => ({ selected, trashable, toggle }), [selected, trashable, toggle]);
+  const value = useMemo(
+    () => ({ selected, trashable, reconnect, toggle }),
+    [selected, trashable, reconnect, toggle],
+  );
   const allSelected = trashable.size > 0 && [...trashable].every((id) => selected.has(id));
 
   return (
@@ -113,14 +128,14 @@ export function ThreadSelection({
             size="sm"
             variant="outline"
             disabled={selected.size === 0 || busy}
-            aria-describedby={showReconnectHint ? "list-trash-reconnect-hint" : undefined}
+            aria-describedby={showReconnectHint ? HINT_ID : undefined}
             onClick={() => void deleteSelected()}
           >
             Delete selected
           </Button>
           {showReconnectHint ? (
             <Link
-              id="list-trash-reconnect-hint"
+              id={HINT_ID}
               href="/settings/mailboxes"
               className="text-xs text-muted-foreground underline underline-offset-4"
             >
@@ -137,13 +152,18 @@ export function ThreadSelection({
 export function RowCheckbox({ threadId, label }: { threadId: string; label: string }) {
   const selection = useContext(SelectionContext);
   if (!selection) return null;
+  const canSelect = selection.trashable.has(threadId);
+  const needsReconnect = !canSelect && selection.reconnect.has(threadId);
+  // Not Gmail: Trash does not apply, so no dead checkbox.
+  if (!canSelect && !needsReconnect) return null;
   return (
     <div className="flex shrink-0 items-center pl-4 sm:pl-6">
       <input
         type="checkbox"
         className="size-4"
         aria-label={`Select ${label}`}
-        disabled={!selection.trashable.has(threadId)}
+        disabled={!canSelect}
+        aria-describedby={needsReconnect ? HINT_ID : undefined}
         checked={selection.selected.has(threadId)}
         onChange={(event) => selection.toggle(threadId, event.target.checked)}
       />
