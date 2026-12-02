@@ -9,6 +9,7 @@ import {
   mailAccounts,
   messages,
   saveAiCredential,
+  setPrioritization,
   threads,
   upsertThreadInsight,
   userPreferences,
@@ -242,7 +243,8 @@ describe("syncMailbox — incremental", () => {
     const [thread] = await db.select().from(threads);
     const [m1] = await db.select().from(messages);
     if (!thread || !m1) throw new Error("not synced");
-    // A valid key, so "not pending" below is about the newest message, not a missing key.
+    // A valid key and AI priority, so "not pending" below is about the newest message, not a
+    // missing key or the Rules default (spec M8 §3.3).
     await saveAiCredential(db, {
       userId,
       keyCiphertext: Buffer.from("ct"),
@@ -250,6 +252,7 @@ describe("syncMailbox — incremental", () => {
       status: "valid",
       lastValidatedAt: T0,
     });
+    await setPrioritization(db, userId, "ai");
     await upsertThreadInsight(db, {
       threadId: thread.id,
       category: "needs_reply",
@@ -587,6 +590,7 @@ describe("sent mail", () => {
       status: "valid",
       lastValidatedAt: T0,
     });
+    await setPrioritization(db, userId, "ai");
     const gmail = createFakeGmail({
       threads: {
         s1: [

@@ -1,12 +1,13 @@
 import { AI_HOURLY_LIMITS, deriveCategory } from "@replywise/core";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../client";
-import { aiUsageEvents } from "../schema/ai";
+import { aiUsageEvents, threadInsights } from "../schema/ai";
 import {
   insertMailAccount,
   insertMessage,
   insertThread,
   insertUser,
+  pgErrorCode,
   resetTestDb,
   setupTestDb,
 } from "../testing";
@@ -15,6 +16,7 @@ import {
   getAiCredentialForUse,
   getAiCredentialSummary,
   getClassificationModel,
+  getPrioritization,
   getThreadForClassification,
   getThreadInsight,
   listThreadsPendingClassification,
@@ -23,6 +25,7 @@ import {
   recordAiUsage,
   saveAiCredential,
   setClassificationModel,
+  setPrioritization,
   summarizeAiUsage,
   upsertThreadInsight,
 } from "./ai";
@@ -47,6 +50,8 @@ async function validKey(userId: string) {
     status: "valid",
     lastValidatedAt: now,
   });
+  // Spec M8 §3.3: the scan only serves users who chose AI priority.
+  await setPrioritization(db, userId, "ai");
 }
 
 async function inboxThread(mailAccountId: string, at: Date, fromUser = false) {
@@ -275,6 +280,8 @@ describe("listThreadsPendingClassification branches", () => {
       status: "unverified",
       lastValidatedAt: null,
     });
+    // Bob chose AI: only the unverified key keeps him out (spec M8 §3.3 defaults to rules).
+    await setPrioritization(db, bob.id, "ai");
     expect(await listThreadsPendingClassification(db, since)).toEqual([
       {
         threadId: a.thread.id,
@@ -545,5 +552,90 @@ describe("listThreadsPendingClassification and the hourly limit", () => {
     await db.delete(aiUsageEvents);
     await db.insert(aiUsageEvents).values(usageRows(new Date(now.getTime() - 61 * 60_000)));
     expect(await listThreadsPendingClassification(db, since, 3, now)).toHaveLength(3);
+  });
+});
+
+describe("prioritization preference and insight source (spec M8 §3.3)", () => {
+  it("defaults to rules and stores the user's choice", async () => {
+    const alice = await insertUser(db);
+    expect(await getPrioritization(db, alice.id)).toBe("rules");
+    await setPrioritization(db, alice.id, "ai");
+    expect(await getPrioritization(db, alice.id)).toBe("ai");
+    await setPrioritization(db, alice.id, "rules");
+    expect(await getPrioritization(db, alice.id)).toBe("rules");
+  });
+
+  it("lists nothing for users on Rules, even with a valid key", async () => {
+    const alice = await insertUser(db);
+    const box = await insertMailAccount(db, alice.id);
+    await inboxThread(box.id, new Date(now.getTime() - DAY));
+    await validKey(alice.id);
+    expect(await listThreadsPendingClassification(db, since)).toHaveLength(1);
+    await setPrioritization(db, alice.id, "rules");
+    expect(await listThreadsPendingClassification(db, since)).toEqual([]);
+  });
+
+  it("re-lists a thread whose insight for the newest message came from rules", async () => {
+    const alice = await insertUser(db);
+    const box = await insertMailAccount(db, alice.id);
+    const { thread, message } = await inboxThread(box.id, new Date(now.getTime() - DAY));
+    await validKey(alice.id);
+    await db.insert(threadInsights).values({
+      threadId: thread.id,
+      category: "needs_reply",
+      urgency: 2,
+      importance: 3,
+      needsReply: true,
+      reasons: ["Sent directly to you"],
+      classifiedThroughMessageId: message.id,
+      source: "rules",
+      aiProvider: null,
+      model: "rules",
+      promptVersion: "rules-v1",
+    });
+    expect((await listThreadsPendingClassification(db, since)).map((r) => r.threadId)).toEqual([
+      thread.id,
+    ]);
+    await upsertThreadInsight(db, {
+      threadId: thread.id,
+      category: "important",
+      urgency: 2,
+      importance: 4,
+      needsReply: false,
+      reasons: ["From your manager."],
+      classifiedThroughMessageId: message.id,
+      aiProvider: "anthropic",
+      model: "claude-opus-5-5",
+      promptVersion: "classify-v1",
+    });
+    expect(await getThreadInsight(db, thread.id)).toMatchObject({ source: "ai" });
+    expect(await listThreadsPendingClassification(db, since)).toEqual([]);
+  });
+
+  it("rejects an unknown source and an AI row without a provider", async () => {
+    const alice = await insertUser(db);
+    const box = await insertMailAccount(db, alice.id);
+    const { thread, message } = await inboxThread(box.id, new Date(now.getTime() - DAY));
+    const base = {
+      threadId: thread.id,
+      category: "low_priority" as const,
+      urgency: 1,
+      importance: 1,
+      needsReply: false,
+      reasons: [],
+      classifiedThroughMessageId: message.id,
+      model: "rules",
+      promptVersion: "rules-v1",
+    };
+    const bad = await db
+      .insert(threadInsights)
+      .values({ ...base, source: "magic" as "rules", aiProvider: null })
+      .catch((error: unknown) => error);
+    expect(pgErrorCode(bad)).toBe("23514");
+    const noProvider = await db
+      .insert(threadInsights)
+      .values({ ...base, source: "ai", aiProvider: null })
+      .catch((error: unknown) => error);
+    expect(pgErrorCode(noProvider)).toBe("23514");
   });
 });

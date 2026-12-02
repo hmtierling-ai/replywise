@@ -7,6 +7,7 @@ import {
   failDraft,
   getAutoDraftSetting,
   getClassificationModel,
+  getPrioritization,
   getThreadForClassification,
   getThreadInsight,
   getWritingPreferences,
@@ -56,8 +57,11 @@ async function classify(
   if (!latest || latest.isFromUser) return;
   // A newer message has its own job; do not pay for a stale one.
   if (latest.id !== messageId) return;
+  // The user switched to Rules after the scan (spec M8 §3.3): no paid call.
+  if ((await getPrioritization(deps.db, source.userId)) !== "ai") return;
   const existing = await getThreadInsight(deps.db, threadId);
-  if (existing?.classifiedThroughMessageId === latest.id) return;
+  // An AI insight for this message is final; a rule insight for it is what AI replaces.
+  if (existing?.source === "ai" && existing.classifiedThroughMessageId === latest.id) return;
 
   const key = await loadUsableKey(deps, source.userId);
   if (!key) return;

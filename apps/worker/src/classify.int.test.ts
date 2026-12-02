@@ -10,7 +10,9 @@ import {
   markAiCredentialInvalid,
   messages,
   saveAiCredential,
+  setPrioritization,
   summarizeAiUsage,
+  threadInsights,
 } from "@replywise/db";
 import {
   insertMailAccount,
@@ -78,6 +80,7 @@ async function seed() {
     status: "valid",
     lastValidatedAt: new Date(),
   });
+  await setPrioritization(db, alice.id, "ai");
   return { alice, account, thread, m1 };
 }
 
@@ -157,6 +160,52 @@ describe("classifyThreadHandler", () => {
     expect(ai.calls).toHaveLength(0);
     expect(await getThreadInsight(db, thread.id)).toBeNull();
   });
+
+  it("makes no AI call when the user chose Rules since the scan", async () => {
+    const { db } = handle;
+    const { alice, thread, m1 } = await seed();
+    await setPrioritization(db, alice.id, "rules");
+    const ai = createFakeAiProvider({
+      result: { urgency: 1, importance: 1, needsReply: false, reasons: ["x"] },
+    });
+    await classifyThreadHandler({ db, encryptor, ai, logger })(
+      { threadId: thread.id, messageId: m1.id },
+      ctx,
+    );
+    expect(ai.calls).toHaveLength(0);
+    expect(await getThreadInsight(db, thread.id)).toBeNull();
+  });
+
+  it("replaces a rule insight for the same message with the AI result", async () => {
+    const { db } = handle;
+    const { thread, m1 } = await seed();
+    await db.insert(threadInsights).values({
+      threadId: thread.id,
+      category: "needs_reply",
+      urgency: 2,
+      importance: 3,
+      needsReply: true,
+      reasons: ["Sent directly to you"],
+      classifiedThroughMessageId: m1.id,
+      source: "rules",
+      aiProvider: null,
+      model: "rules",
+      promptVersion: "rules-v1",
+    });
+    const ai = createFakeAiProvider({
+      result: { urgency: 1, importance: 2, needsReply: false, reasons: ["Just an update."] },
+    });
+    await classifyThreadHandler({ db, encryptor, ai, logger })(
+      { threadId: thread.id, messageId: m1.id },
+      ctx,
+    );
+    expect(ai.calls).toHaveLength(1);
+    expect(await getThreadInsight(db, thread.id)).toMatchObject({
+      source: "ai",
+      category: "informational",
+      reasons: ["Just an update."],
+    });
+  });
 });
 
 describe("enqueueClassificationsHandler", () => {
@@ -225,6 +274,7 @@ describe("enqueueClassificationsHandler", () => {
       status: "valid",
       lastValidatedAt: new Date(),
     });
+    await setPrioritization(db, bob.id, "ai");
     await db.insert(aiUsageEvents).values(
       Array.from({ length: AI_HOURLY_LIMITS.classify }, () => ({
         userId: alice.id,
@@ -274,6 +324,7 @@ describe("enqueueClassificationsHandler", () => {
       status: "valid",
       lastValidatedAt: new Date(),
     });
+    await setPrioritization(db, bob.id, "ai");
     await db.insert(aiUsageEvents).values(
       Array.from({ length: AI_HOURLY_LIMITS.classify - 1 }, () => ({
         userId: alice.id,
@@ -296,6 +347,20 @@ describe("enqueueClassificationsHandler", () => {
     expect(aliceThreads).toHaveLength(1); // 300 - 299
     expect(threadIds).toContain(bobThread.id);
     expect(threadIds).toHaveLength(2);
+  });
+
+  it("enqueues nothing for users on Rules (spec M8 §3.3)", async () => {
+    const { db } = handle;
+    const { alice } = await seed();
+    await setPrioritization(db, alice.id, "rules");
+    const enqueued: unknown[] = [];
+    const queue = {
+      async enqueue(name: string) {
+        enqueued.push(name);
+      },
+    } as unknown as JobQueue;
+    await enqueueClassificationsHandler({ db, queue, logger })({}, ctx);
+    expect(enqueued).toEqual([]);
   });
 });
 

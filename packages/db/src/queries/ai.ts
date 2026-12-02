@@ -3,8 +3,11 @@ import {
   type AiProviderId,
   type AiTask,
   DEFAULT_AI_MODELS,
+  DEFAULT_PRIORITIZATION,
   type InboxCategory,
+  type InsightSource,
   type MailProviderId,
+  type Prioritization,
 } from "@replywise/core";
 import { and, eq, gte, sql } from "drizzle-orm";
 import type { DbExecutor } from "../client";
@@ -133,6 +136,29 @@ export async function setClassificationModel(
     });
 }
 
+/** Inbox priority (spec M8 §3.3); users without a preferences row are on rules. */
+export async function getPrioritization(db: DbExecutor, userId: string): Promise<Prioritization> {
+  const [row] = await db
+    .select({ value: userPreferences.prioritization })
+    .from(userPreferences)
+    .where(eq(userPreferences.userId, userId));
+  return row?.value ?? DEFAULT_PRIORITIZATION;
+}
+
+export async function setPrioritization(
+  db: DbExecutor,
+  userId: string,
+  value: Prioritization,
+): Promise<void> {
+  await db
+    .insert(userPreferences)
+    .values({ userId, prioritization: value })
+    .onConflictDoUpdate({
+      target: userPreferences.userId,
+      set: { prioritization: value, updatedAt: new Date() },
+    });
+}
+
 export interface InsightWrite {
   threadId: string;
   category: InboxCategory;
@@ -165,10 +191,10 @@ export async function upsertThreadInsight(db: DbExecutor, input: InsightWrite): 
   if ([...rows][0]?.answered) return false;
   await db
     .insert(threadInsights)
-    .values(input)
+    .values({ ...input, source: "ai" })
     .onConflictDoUpdate({
       target: threadInsights.threadId,
-      set: { ...rest, updatedAt: new Date() },
+      set: { ...rest, source: "ai", updatedAt: new Date() },
     });
   return true;
 }
@@ -202,6 +228,7 @@ export interface ThreadInsight {
   reasons: string[];
   classifiedThroughMessageId: string;
   model: string;
+  source: InsightSource;
   updatedAt: Date;
 }
 
@@ -219,6 +246,7 @@ export async function getThreadInsight(
       reasons: threadInsights.reasons,
       classifiedThroughMessageId: threadInsights.classifiedThroughMessageId,
       model: threadInsights.model,
+      source: threadInsights.source,
       updatedAt: threadInsights.updatedAt,
     })
     .from(threadInsights)
@@ -273,11 +301,12 @@ export async function summarizeAiUsage(
 }
 
 /**
- * Inbox threads whose last message is at or after `since`, whose newest message is not from the
- * user, that are not Other (spec M6 §4), that are not yet classified through that message, and whose owner has a valid key on an
- * active mailbox. Newest first. Each row names the owner, so the scan can apply the per-user limit
- * (spec M7a §2). Owners already at the hourly classify limit at `now` are dropped here, before the
- * row limit, so a limited user's backlog cannot crowd out other users' threads.
+ * Inbox threads of users who chose AI priority (spec M8 §3.3) whose last message is at or after
+ * `since`, whose newest message is not from the user, that are not Other (spec M6 §4), and whose
+ * insight is missing, older than that message, or written by rules, whose owner has a valid key
+ * on an active mailbox. Newest first. Each row names the owner, so the scan can apply the
+ * per-user limit (spec M7a §2). Owners already at the hourly classify limit at `now` are dropped
+ * here, before the row limit, so a limited user's backlog cannot crowd out other users' threads.
  */
 export async function listThreadsPendingClassification(
   db: DbExecutor,
@@ -299,6 +328,7 @@ export async function listThreadsPendingClassification(
     join ${mailAccounts} ma on ma.id = t.mail_account_id and ma.status = 'active'
     join ${aiCredentials} c
       on c.user_id = ma.user_id and c.provider = 'anthropic' and c.status = 'valid'
+    join ${userPreferences} up on up.user_id = ma.user_id and up.prioritization = 'ai'
     cross join lateral (
       select m.id, m.is_from_user
       from ${messages} m
@@ -311,7 +341,7 @@ export async function listThreadsPendingClassification(
       and t.provider_labels @> array['INBOX']::text[]
       and not ${otherThreadSql(sql`t.id`, sql`t.provider_labels`)}
       and latest.is_from_user = false
-      and (ti.thread_id is null or ti.classified_through_message_id <> latest.id)
+      and (ti.thread_id is null or ti.source = 'rules' or ti.classified_through_message_id <> latest.id)
       and ${recentAiUsageSql(sql`ma.user_id`, "classify", now)} < ${AI_HOURLY_LIMITS.classify}
     order by t.last_message_at desc
     limit ${limit}

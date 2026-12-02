@@ -36,6 +36,13 @@
       "when": 1795736181356,
       "tag": "0004_participants_text_values",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796247820346,
+      "tag": "0005_trash_rule_priority",
+      "breakpoints": true
     }
   ]
 }

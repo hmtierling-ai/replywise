@@ -124,5 +124,7 @@ export const messages = pgTable(
     index("messages_body_expires_idx")
       .on(t.bodyExpiresAt)
       .where(sql`${t.bodyExpiresAt} is not null`),
+    // "Known correspondent" lookups scan only the user's own sent messages (spec M8 §3.1).
+    index("messages_account_from_user_idx").on(t.mailAccountId).where(sql`${t.isFromUser}`),
   ],
 );
