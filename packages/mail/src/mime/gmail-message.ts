@@ -50,6 +50,8 @@ export interface ParsedMessage {
   sentAt: Date;
   labelIds: string[];
   hasAttachments: boolean;
+  /** Bulk-mail headers present (List-Unsubscribe, List-Id, Precedence, Auto-Submitted). */
+  isBulk: boolean;
   bodyText: string | null;
   bodyHtml: string | null;
 }
@@ -62,6 +64,16 @@ export interface ParsedThread {
 function header(headers: GmailHeader[] | undefined, name: string): string | undefined {
   const lower = name.toLowerCase();
   return headers?.find((h) => h.name.toLowerCase() === lower)?.value;
+}
+
+/** Only the verdict is kept; header values are never stored or logged. */
+function isBulkMail(headers: GmailHeader[] | undefined): boolean {
+  if (header(headers, "List-Unsubscribe")?.trim()) return true;
+  if (header(headers, "List-Id")?.trim()) return true;
+  const precedence = header(headers, "Precedence")?.trim().toLowerCase();
+  if (precedence === "bulk" || precedence === "list" || precedence === "junk") return true;
+  const autoSubmitted = header(headers, "Auto-Submitted");
+  return autoSubmitted !== undefined && autoSubmitted.trim().toLowerCase() !== "no";
 }
 
 function charsetOf(part: GmailMessagePart): string {
@@ -140,6 +152,7 @@ export function parseGmailMessage(resource: GmailMessageResource): ParsedMessage
     sentAt: sentAtOf(resource, header(headers, "Date")),
     labelIds: (resource.labelIds ?? []).map(stripNul),
     hasAttachments,
+    isBulk: isBulkMail(headers),
     bodyText: text === null ? null : stripNul(text.slice(0, MAX_BODY_TEXT_CHARS)),
     bodyHtml: html === null ? null : stripNul(html.slice(0, MAX_BODY_HTML_CHARS)),
   };

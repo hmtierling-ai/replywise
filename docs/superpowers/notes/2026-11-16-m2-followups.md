@@ -144,13 +144,7 @@ The final whole-branch review verdict was "ready to merge with fixes"; the fixes
   - Settings: a test title overclaims ("says re-sorted"); no unit test for the banner matrix or marker (covered in e2e); the marker treats any non-"rules" value as AI; "re-sorted" copy shows even when already on Rules.
   - Trash API: the 500-error test does not assert status/rateLimited; a send_in_progress race is accepted (millisecond window); non-string ids are dropped silently; the gmail_error test does not assert the log; the audit-failure path is untested; a PEXPIRE failure is ignored (inherited); gaps remain in the token-once-per-mailbox, two-mailbox mixed reauth and broken/revoked label tests; the undo test does not assert the setup trash result, and limiter-not-called is checked through incrementBy.
   - Web: no positive `canTrash` test at the sync layer; the e2e "new users" test does not check rule-sorting.
-## M8 pending fix (found in the user's real test, 2026-12-02) — do before merging M8
+## Done in M8: bulk-mail detection for rule priority
 
-- **Bug:** an AliExpress marketing email landed in Gmail's Primary tab (`CATEGORY_PERSONAL`, so not "Other") and the rules scored it **needs_reply** ("Sent directly to you", "From a person"). Sender `ae-item-radar43@newarrival.aliexpress.com` does not match the automated local-part patterns.
-- **Root cause:** "automated sender" only looks at the local part; bulk/marketing senders use arbitrary local parts. Message headers are parsed during sync (`packages/mail/src/mime/gmail-message.ts`) but no bulk signal is stored.
-- **Proposed fix (user deferred the decision to the next session; not implemented yet):**
-  1. Migration 0006: `messages.is_bulk boolean not null default false`.
-  2. The Gmail parser sets `isBulk` when the message has `List-Unsubscribe` or `List-Id`, or `Precedence: bulk|list|junk`, or `Auto-Submitted` other than `no`; persist stores it.
-  3. `prioritizeByRules` treats the sender as automated when the newest inbound message `isBulk` (in addition to the local-part patterns), with the reason "Bulk email (has an unsubscribe link)" → informational, never needs_reply.
-  4. Tests: parser unit tests, rules table cases, sync integration test.
-- **Limitation:** already-synced messages have `is_bulk = false` until the thread gets new mail (headers were not stored before).
+- An AliExpress marketing email (Primary tab, local part matching no automated pattern) was scored needs_reply. Fixed with migration 0006 (`messages.is_bulk`, default false): the Gmail parser sets `isBulk` from `List-Unsubscribe`, `List-Id`, `Precedence: bulk|list|junk` or `Auto-Submitted` other than `no` (only the boolean is stored), and `prioritizeByRules` treats a bulk newest inbound message as automated, with the reason "Bulk email (has an unsubscribe link)": informational, or important when Gmail marked it IMPORTANT or starred; never needs_reply.
+- **Limitation:** messages synced before 0006 keep `is_bulk = false` until they are refetched (the thread gets new mail or is re-synced), because their headers were not stored.

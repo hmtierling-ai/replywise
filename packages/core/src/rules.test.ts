@@ -23,6 +23,7 @@ function input(overrides: Partial<RulesInput> = {}): RulesInput {
     cc: [],
     subject: "Hello",
     knownCorrespondent: false,
+    newestInboundIsBulk: false,
     ...overrides,
   };
 }
@@ -114,6 +115,38 @@ describe("prioritizeByRules", () => {
         input({ to: [me], from: { name: "Shop", address: "noreply@shop.example" } }),
       ),
     ).toEqual({ urgency: 1, importance: 2, needsReply: false, reasons: [RULE_REASONS.automated] });
+  });
+
+  it("bulk mail from an unknown sender is informational, never needs_reply", () => {
+    const aliexpress = { name: "AliExpress", address: "ae-item-radar43@newarrival.aliexpress.com" };
+    const result = prioritizeByRules(
+      input({ to: [me], from: aliexpress, newestInboundIsBulk: true }),
+    );
+    expect(result).toEqual({
+      urgency: 1,
+      importance: 2,
+      needsReply: false,
+      reasons: ["Bulk email (has an unsubscribe link)"],
+    });
+    expect(result.reasons).not.toContain(RULE_REASONS.person);
+    expect(deriveCategory(result)).toBe("informational");
+    // Not bulk: the same sender is still a person.
+    expect(category({ to: [me], from: aliexpress })).toBe("needs_reply");
+  });
+
+  it("bulk mail marked IMPORTANT is important and does not need a reply", () => {
+    const result = prioritizeByRules(
+      input({ to: [me], labels: ["INBOX", "IMPORTANT"], newestInboundIsBulk: true }),
+    );
+    expect(deriveCategory(result)).toBe("important");
+    expect(result.needsReply).toBe(false);
+  });
+
+  it("keeps the automated reason for local-part matches, next to the bulk reason", () => {
+    const result = prioritizeByRules(
+      input({ from: { name: null, address: "noreply@x.com" }, newestInboundIsBulk: true }),
+    );
+    expect(result.reasons).toEqual([RULE_REASONS.automated, RULE_REASONS.bulk]);
   });
 
   it("low_priority: everything else", () => {

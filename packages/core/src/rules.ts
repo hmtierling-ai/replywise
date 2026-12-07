@@ -30,6 +30,8 @@ export interface RulesInput {
   subject: string;
   /** The user has sent mail to this sender before, in this mailbox. */
   knownCorrespondent: boolean;
+  /** The newest inbound message carries bulk-mail headers (unsubscribe link, list id, ...). */
+  newestInboundIsBulk: boolean;
 }
 
 export interface RulesResult extends InsightScores {
@@ -45,6 +47,7 @@ export const RULE_REASONS = {
   person: "From a person, not an automated sender",
   ccOnly: "You are only in copy",
   automated: "Automated sender",
+  bulk: "Bulk email (has an unsubscribe link)",
   notDirect: "Not addressed to you directly",
 } as const;
 
@@ -85,7 +88,9 @@ export function prioritizeByRules(input: RulesInput): RulesResult {
     list.some((a) => a.address.trim().toLowerCase() === me);
   const inTo = addressed(input.to);
   const inCc = addressed(input.cc);
-  const automated = isAutomatedSender(input.from.address);
+  const automatedAddress = isAutomatedSender(input.from.address);
+  const bulk = input.newestInboundIsBulk;
+  const automated = automatedAddress || bulk;
   const known = input.knownCorrespondent;
   const sender = (input.from.name?.trim() || input.from.address).slice(0, 80);
   // Rules only score a thread whose newest message is inbound, so that part of the Needs Reply
@@ -137,7 +142,8 @@ export function prioritizeByRules(input: RulesInput): RulesResult {
       needsReply: false,
       reasons: [
         ...(ccOnly ? [RULE_REASONS.ccOnly] : []),
-        ...(automated ? [RULE_REASONS.automated] : []),
+        ...(automatedAddress ? [RULE_REASONS.automated] : []),
+        ...(bulk ? [RULE_REASONS.bulk] : []),
       ],
     };
   }

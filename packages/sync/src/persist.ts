@@ -67,6 +67,7 @@ export async function persistThreads(
         sentAt: message.sentAt,
         isFromUser,
         hasAttachments: message.hasAttachments,
+        isBulk: message.isBulk,
       });
       const sentAt = message.sentAt.getTime();
       const newestAt = newest?.sentAt.getTime() ?? Number.NEGATIVE_INFINITY;

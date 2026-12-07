@@ -670,6 +670,28 @@ describe("rule-based priority during sync (spec M8 §3.2)", () => {
     expect(await getThreadInsight(db, await idOf("t2"))).toBeNull();
   });
 
+  it("stores is_bulk and never scores a bulk inbox thread needs_reply", async () => {
+    const { base, mailAccountId } = await connectedGmail();
+    const gmail = createFakeGmail({
+      threads: {
+        t1: [
+          fakeMessage({
+            providerMessageId: "m1",
+            providerThreadId: "t1",
+            from: { name: "Shop", address: "ae-item-radar43@news.shop.example" },
+            isBulk: true,
+          }),
+        ],
+      },
+    });
+    await syncMailbox(syncDeps(base, gmail), mailAccountId);
+    const [row] = await db.select().from(messages).where(eq(messages.providerMessageId, "m1"));
+    expect(row?.isBulk).toBe(true);
+    const insight = await getThreadInsight(db, await idOf("t1"));
+    expect(insight).toMatchObject({ source: "rules", needsReply: false });
+    expect(insight?.category).not.toBe("needs_reply");
+  });
+
   it("with AI chosen, keeps a current AI insight and re-scores once a new message arrives", async () => {
     const { base, userId, mailAccountId } = await connectedGmail();
     await setPrioritization(db, userId, "ai");

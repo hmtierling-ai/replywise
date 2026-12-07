@@ -30,6 +30,8 @@ export interface RuleCandidate {
   to: EmailAddress[];
   cc: EmailAddress[];
   subject: string;
+  /** The newest message carries bulk-mail headers. */
+  isBulk: boolean;
 }
 
 /**
@@ -59,14 +61,15 @@ export async function listRuleCandidates(
     to_addresses: EmailAddress[];
     cc_addresses: EmailAddress[];
     subject: string;
+    is_bulk: boolean;
   }>(sql`
     select t.id as thread_id, t.mail_account_id, ma.email_address as mailbox_email,
       t.provider_labels as labels, latest.id as message_id, latest.from_address,
-      latest.to_addresses, latest.cc_addresses, latest.subject
+      latest.to_addresses, latest.cc_addresses, latest.subject, latest.is_bulk
     from ${threads} t
     join ${mailAccounts} ma on ma.id = t.mail_account_id
     cross join lateral (
-      select m.id, m.from_address, m.to_addresses, m.cc_addresses, m.subject, m.is_from_user
+      select m.id, m.from_address, m.to_addresses, m.cc_addresses, m.subject, m.is_from_user, m.is_bulk
       from ${messages} m
       where m.thread_id = t.id
       order by m.sent_at desc, m.id desc
@@ -91,6 +94,7 @@ export async function listRuleCandidates(
     to: r.to_addresses,
     cc: r.cc_addresses,
     subject: r.subject,
+    isBulk: r.is_bulk,
   }));
 }
 
@@ -221,6 +225,7 @@ export async function applyRuleInsights(
       to: c.to,
       cc: c.cc,
       subject: c.subject,
+      newestInboundIsBulk: c.isBulk,
       // Normalized exactly as listKnownCorrespondents normalizes the addresses it looks up.
       knownCorrespondent:
         known.get(c.mailAccountId)?.has(c.from.address.trim().toLowerCase()) ?? false,
