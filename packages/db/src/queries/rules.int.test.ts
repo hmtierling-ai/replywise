@@ -298,6 +298,21 @@ describe("AI users keep their AI insight for the same message", () => {
       classifiedThroughMessageId: newer.id,
     });
   });
+
+  it("keeps a current AI row for users without a preferences row (AI by default) and on Off", async () => {
+    const noRow = await mailbox();
+    const off = await mailbox();
+    await setPrioritization(db, off.userId, "off");
+    for (const { userId, boxId } of [noRow, off]) {
+      const t = await thread(boxId);
+      await upsertThreadInsight(db, aiInsight(t.threadId, t.messageId));
+      await applyRuleInsights(db, { userId, threadIds: [t.threadId], overwriteAi: true });
+      expect(await getThreadInsight(db, t.threadId)).toMatchObject({
+        source: "ai",
+        classifiedThroughMessageId: t.messageId,
+      });
+    }
+  });
 });
 
 describe("convergeRuleInsights", () => {
