@@ -22,6 +22,9 @@ RUN addgroup -S app && adduser -S app -G app
 COPY --from=builder --chown=app:app /app/apps/web/.next/standalone ./
 COPY --from=builder --chown=app:app /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder --chown=app:app /app/apps/web/public ./apps/web/public
+# Pre-deploy migration runner (spec M7b §1.3): node /app/db/dist/migrate.mjs
+COPY --from=builder --chown=app:app /app/packages/db/dist/migrate.mjs ./db/dist/migrate.mjs
+COPY --from=builder --chown=app:app /app/packages/db/migrations ./db/migrations
 USER app
 EXPOSE 3000
 CMD ["node", "apps/web/server.js"]
