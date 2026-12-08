@@ -5,15 +5,26 @@ import { createDb } from "./client";
 
 export const MIGRATIONS_FOLDER = fileURLToPath(new URL("../migrations", import.meta.url));
 
+/** pg_advisory_lock key shared by every process that runs migrations (spec M7b §1.4). */
+export const MIGRATION_LOCK_KEY = 720_261_208;
+
 export async function runMigrations(
   url: string,
   folder: string = MIGRATIONS_FOLDER,
 ): Promise<void> {
-  const { db, close } = createDb(url, { max: 1 });
+  // Session-level lock on its own connection: web and worker pre-deploys may start together.
+  const lock = postgres(url, { max: 1, onnotice: () => undefined });
   try {
-    await migrate(db, { migrationsFolder: folder });
+    await lock`select pg_advisory_lock(${MIGRATION_LOCK_KEY}::bigint)`;
+    const { db, close } = createDb(url, { max: 1 });
+    try {
+      await migrate(db, { migrationsFolder: folder });
+    } finally {
+      await close();
+    }
   } finally {
-    await close();
+    await lock`select pg_advisory_unlock(${MIGRATION_LOCK_KEY}::bigint)`.catch(() => undefined);
+    await lock.end();
   }
 }
 
