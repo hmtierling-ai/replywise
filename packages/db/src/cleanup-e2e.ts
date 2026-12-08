@@ -21,7 +21,9 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /** cleanup:e2e deletes users; it may only ever run against a local Postgres (spec M7b §1.6). */
 export function assertLocalDatabase(url: string): void {
-  if (!LOCAL_HOSTS.has(new URL(url).hostname)) {
+  const parsed = new URL(url);
+  // postgres.js lets a `host` query parameter override the URL host, so refuse it outright.
+  if (!LOCAL_HOSTS.has(parsed.hostname) || parsed.searchParams.has("host")) {
     throw new Error("cleanup:e2e: refusing a non-local database host");
   }
 }

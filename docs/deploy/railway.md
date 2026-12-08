@@ -25,7 +25,7 @@ You do these steps in your own accounts.
 4. Add a service named `web`: New -> GitHub Repo -> this repository. In the service's Settings -> **Config file path**, enter `/apps/web/railway.json`. This must be the absolute repo path; it does not follow the root directory, so leave the root directory empty.
 5. Add a second service from the same repo, named `worker`, with Config file path `/apps/worker/railway.json` (root directory empty).
 6. `web` -> Settings -> Networking -> **Generate domain**. Note the `<your-domain>` it gives you (for example `something.up.railway.app`).
-7. For both `web` and `worker`: Settings -> turn on **Wait for CI**. It needs a GitHub Actions workflow with a push trigger on `main`; `.github/workflows/ci.yml` has one. CI only cancels in-progress runs for pull requests, so Railway never sees a cancelled run on `main`.
+7. For both `web` and `worker`: Settings -> turn on **Wait for CI**. It needs a GitHub Actions workflow with a push trigger on `main`; `.github/workflows/ci.yml` has one. A running `main` build is never cancelled. With quick successive merges, GitHub cancels older *pending* runs, so only the latest pending commit is built and deployed (Railway skips the commit whose run was cancelled).
 8. `Postgres` -> **Backups** tab -> enable the daily schedule. Hobby databases start with no backup schedule (see https://docs.railway.com/volumes/backups).
 9. Set the variables below on both services, then deploy.
 
@@ -81,6 +81,15 @@ Never reuse development values, and never paste a secret into a chat. Losing `LO
 
 To roll back a bad release, open the service's Deployments list and use **Redeploy** on an earlier deployment. Migrations are not rolled back.
 
+Troubleshooting: migrations are serialised by a Postgres advisory lock (key 720261208). If a pre-deploy hangs waiting for it (for example, a previous migration is stuck), open Railway -> Postgres -> Data -> query and find the holder:
+
+```sql
+select pid from pg_locks where locktype = 'advisory' and objid = 720261208;
+select pg_terminate_backend(<pid>);
+```
+
+Ending the holder releases the lock.
+
 ## Migration rule
 
 Migrations are expand-only: they only add (tables, nullable or defaulted columns, new CHECK values). Old code briefly runs against the new schema during a deploy, and a rollback does not revert migrations. To remove or rename something, use two PRs: first stop using it, then drop it.
@@ -100,4 +109,4 @@ After the first deploy:
 - [ ] A draft can be generated
 - [ ] Send with Undo works
 - [ ] Trash with Undo works
-- [ ] Logs show the client IP taken from `x-real-ip`
+- [ ] The newest row in `audit_logs` (Railway -> Postgres -> Data) shows your real public IP, not a Railway internal address.

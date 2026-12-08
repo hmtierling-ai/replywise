@@ -97,7 +97,7 @@ Automated tests:
 - The Redis connection factories set `family: 0`.
 - Both Docker images build locally with the migration bundle at the documented path (controller check; not in CI).
 
-Production smoke test, with the owner, after the first deploy: sign in; connect Gmail; first sync and AI classification; summary; draft; send with Undo; trash with Undo (closes the pending M8 real test); check in the logs that the client IP comes from `x-real-ip`.
+Production smoke test, with the owner, after the first deploy: sign in; connect Gmail; first sync and AI classification; summary; draft; send with Undo; trash with Undo (closes the pending M8 real test); check that the newest row in `audit_logs` (Railway -> Postgres -> Data) shows your real public IP, not a Railway internal address.
 
 ## Out of scope (M7c or later)
 

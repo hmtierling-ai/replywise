@@ -7,7 +7,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # Railway's "Wait for CI" treats a cancelled run on main as blocking; only PR runs cancel.
+  # Railway's "Wait for CI" treats a cancelled run as blocking, so a running main build is never
+  # cancelled. GitHub still drops an older *pending* run when a newer one queues.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

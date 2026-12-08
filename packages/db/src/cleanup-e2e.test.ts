@@ -32,6 +32,7 @@ describe("assertLocalDatabase", () => {
     "postgres://u:p@postgres.railway.internal:5432/railway",
     "postgres://u:p@db.example.com:5432/replywise_test",
     "postgres://u:p@localhost.evil.com:5432/replywise",
+    "postgres://u:p@localhost:5432/replywise?host=db.example.com",
   ])("refuses %s", (url) => {
     expect(() => assertLocalDatabase(url)).toThrow("refusing a non-local database host");
   });
