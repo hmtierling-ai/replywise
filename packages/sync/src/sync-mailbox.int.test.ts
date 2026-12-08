@@ -746,6 +746,34 @@ describe("rule-based priority during sync (spec M8 §3.2)", () => {
     });
   });
 
+  it("with no preferences row (AI by default), keeps a current AI insight on re-sync", async () => {
+    const { base, mailAccountId } = await connectedGmail();
+    const gmail = createFakeGmail({
+      historyId: "100",
+      threads: { t1: [fakeMessage({ providerMessageId: "m1", providerThreadId: "t1" })] },
+    });
+    const deps = syncDeps(base, gmail);
+    await syncMailbox(deps, mailAccountId);
+    const threadId = await idOf("t1");
+    expect(await getThreadInsight(db, threadId)).toMatchObject({ source: "rules" });
+    await aiInsightFor(threadId, "m1");
+
+    const first = gmail.threads.t1?.[0];
+    if (!first) throw new Error("fake thread missing");
+    first.labelIds = ["INBOX", "STARRED"];
+    gmail.history.push({
+      changedThreadIds: ["t1"],
+      deletedMessageIds: [],
+      historyId: "110",
+      nextPageToken: null,
+    });
+    await syncMailbox(deps, mailAccountId);
+    expect(await getThreadInsight(db, threadId)).toMatchObject({
+      source: "ai",
+      category: "low_priority",
+    });
+  });
+
   it("with Off chosen, writes no insight and leaves an existing one as it is", async () => {
     const { base, userId, mailAccountId } = await connectedGmail();
     await setPrioritization(db, userId, "off");

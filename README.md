@@ -102,11 +102,11 @@ Replywise sorts the inbox into Urgent, Important, Needs Reply, Informational and
 
 - **AI (recommended)**, the default: Claude sorts your mail with your Anthropic key (Claude Haiku costs about US$0.0002 per email). The worker scans every minute for inbox threads whose newest message arrived in the last 7 days and isn't yours, and classifies each one once per new message (urgency and importance from 1 to 5, whether it needs a reply, and up to three reasons). Until a thread is classified, rules give it a provisional score during sync; a rule never overwrites an AI insight for the same newest message. Auto-draft for Needs Reply runs only with AI.
 - **Rules (free, basic)**: simple rules computed during sync, with no AI cost, from Gmail's labels (Important, starred), whether the mail was sent to you or only copied to you, automated senders (noreply, notifications, …) and bulk mail (messages with an unsubscribe link or list headers; only mail synced after M8 is detected), urgency words in the subject (urgent, ASAP, today, deadline, and Portuguese urgente, hoje, prazo) and whether you have written to the sender before. Switching to Rules re-scores your newest 1000 inbox threads at once, and threads already scored by AI converge to rules automatically, up to 200 a minute in total (one budget shared by all users, not per user).
-- **Off**: no automatic sorting; saves all classification tokens. Nothing is classified or scored, and existing scores stay as they are.
+- **Off**: no automatic sorting; saves all classification tokens. Nothing is classified or scored, existing scores stay as they are, and auto-draft does not run.
 
-AI is the default because rules proved poor in real use: many marketing emails scored Needs Reply or Urgent, and marketing senders that send no list headers defeat the bulk-mail detection.
+AI is the default because rules proved poor in real use: many marketing emails scored Needs Reply or Urgent, and marketing senders that send no list headers defeat the bulk-mail detection. Migration 0007 moves every user who was on Rules to AI (Rules had been the default since migration 0005; nobody had chosen it). Under AI without a valid key, the inbox shows an **Add key** prompt; choose Rules or Off to work without a key.
 
-- Default classification model: Claude Haiku 5.5 (the cheapest). Claude Opus 5.5 is available in Settings for more capable classification and better explanations.
+- Default classification model: Claude Haiku 5.5 (the cheapest). Claude Opus 5.5 is available in Settings for more capable classification and better explanations. A model already stored in your preferences is kept.
 - Usage per task and model, with an estimate, is shown in Settings → AI.
 - A rejected key pauses classification until you replace it.
 - Email content is sent to Anthropic only for classification, as untrusted data with no tools; Replywise never sends email without your confirmation.
