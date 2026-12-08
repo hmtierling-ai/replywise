@@ -155,3 +155,15 @@ The final whole-branch review verdict was "ready to merge with fixes"; the fixes
 
 - An AliExpress marketing email (Primary tab, local part matching no automated pattern) was scored needs_reply. Fixed with migration 0006 (`messages.is_bulk`, default false): the Gmail parser sets `isBulk` from `List-Unsubscribe`, `List-Id`, `Precedence: bulk|list|junk` or `Auto-Submitted` other than `no` (only the boolean is stored), and `prioritizeByRules` treats a bulk newest inbound message as automated, with the reason "Bulk email (has an unsubscribe link)": informational, or important when Gmail marked it IMPORTANT or starred; never needs_reply.
 - **Limitation:** messages synced before 0006 keep `is_bulk = false` until they are refetched (the thread gets new mail or is re-synced), because their headers were not stored.
+
+## M7b decisions (Railway deploy)
+
+- Railway over Vercel: the worker is a long-running BullMQ process and needs Postgres and Redis on the same private network.
+- Railway subdomain for now; custom domain later.
+- KEK as a sealed `LOCAL_KEKS` variable; a KMS key provider is deferred to M7c.
+- Error tracking is Railway logs only (pino JSON); no Sentry.
+- Approach A: Railway builds each service from GitHub with its Dockerfile and auto-deploys from `main` with "Wait for CI" on.
+- Production starts with empty data; the owner signs up and connects Gmail there.
+- Both services run the migration bundle as pre-deploy, serialised by a Postgres advisory lock.
+- `cleanup:e2e` refuses any non-local database host.
+- `CLIENT_IP_HEADER=x-real-ip` per Railway specs page. Overwriting of the header is not contractually documented; Railway staff say it is overwritten at the edge.
