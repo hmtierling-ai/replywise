@@ -102,7 +102,7 @@ export async function saveWritingPreferencesAction(formData: FormData): Promise<
 
 /**
  * Inbox priority (spec M8 §3.3). Switching to Rules re-scores the inbox in this request; switching
- * to AI lets the next classification scan take over (with a valid key).
+ * to AI lets the next classification scan take over (with a valid key); Off only saves the choice.
  */
 export async function setPrioritizationAction(formData: FormData): Promise<void> {
   const user = await requireUser();

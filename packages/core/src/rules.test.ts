@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { deriveCategory, type InboxCategory } from "./categories";
 import {
+  DEFAULT_PRIORITIZATION,
   hasUrgencyTerm,
   isAutomatedSender,
   isPrioritization,
   knownCorrespondentReason,
+  PRIORITIZATIONS,
   prioritizeByRules,
   RULE_REASONS,
   type RulesInput,
@@ -207,11 +209,20 @@ describe("isAutomatedSender", () => {
   });
 });
 
+describe("prioritization values", () => {
+  it("lists AI first and defaults to AI", () => {
+    expect(PRIORITIZATIONS).toEqual(["ai", "rules", "off"]);
+    expect(DEFAULT_PRIORITIZATION).toBe("ai");
+  });
+});
+
 describe("isPrioritization", () => {
-  it("accepts only rules and ai", () => {
+  it("accepts only ai, rules and off", () => {
     expect(isPrioritization("rules")).toBe(true);
     expect(isPrioritization("ai")).toBe(true);
+    expect(isPrioritization("off")).toBe(true);
     expect(isPrioritization("AI")).toBe(false);
+    expect(isPrioritization("none")).toBe(false);
     expect(isPrioritization("")).toBe(false);
   });
 });

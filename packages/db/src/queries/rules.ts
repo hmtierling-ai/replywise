@@ -136,8 +136,9 @@ export interface RuleInsightWrite {
 /**
  * Writes rule rows (source 'rules', no AI provider). Rule rows and stale AI rows (classified
  * through an older message) are always replaced. An AI row for the same newest message is
- * replaced only with `overwriteAi: true` AND when the thread's owner is not on AI priority: that
- * second check lives in SQL so no caller can make an AI user's scan pay twice for one message.
+ * replaced only with `overwriteAi: true` AND when the thread owner's preferences row says Rules
+ * (no row means AI, the default): that second check lives in SQL so no caller can make an AI
+ * user's scan pay twice for one message.
  */
 export async function upsertRuleInsights(
   db: DbExecutor,
@@ -173,10 +174,10 @@ export async function upsertRuleInsights(
       },
       setWhere: sql`${threadInsights.source} = 'rules'
         or ${threadInsights.classifiedThroughMessageId} <> excluded.classified_through_message_id
-        or (${options.overwriteAi}::boolean and not exists (
+        or (${options.overwriteAi}::boolean and exists (
           select 1 from ${threads} ot
           join ${mailAccounts} oma on oma.id = ot.mail_account_id
-          join ${userPreferences} oup on oup.user_id = oma.user_id and oup.prioritization = 'ai'
+          join ${userPreferences} oup on oup.user_id = oma.user_id and oup.prioritization = 'rules'
           where ot.id = ${threadInsights.threadId}
         ))`,
     });
@@ -252,7 +253,8 @@ export async function applyRuleInsights(
 export const RULES_CONVERGE_LIMIT = 200;
 
 /**
- * Converges users on Rules (an explicit 'rules' preference or no preferences row) who still hold
+ * Converges users on Rules (a preferences row saying 'rules'; no row means AI, and Off users keep
+ * their insights as they are) who still hold
  * AI-sourced insights, e.g. from before M8: re-scores up to `limit` of those threads, newest
  * first, through `applyRuleInsights`. Only rule candidates are picked, so AI rows rules cannot
  * score (the user answered last, archived, Other) never fill the batch. Worker-only.
@@ -268,7 +270,7 @@ export async function convergeRuleInsights(
     from ${threadInsights} ti
     join ${threads} t on t.id = ti.thread_id
     join ${mailAccounts} ma on ma.id = t.mail_account_id
-    left join ${userPreferences} up on up.user_id = ma.user_id
+    join ${userPreferences} up on up.user_id = ma.user_id and up.prioritization = 'rules'
     cross join lateral (
       select m.is_from_user
       from ${messages} m
@@ -277,7 +279,6 @@ export async function convergeRuleInsights(
       limit 1
     ) latest
     where ti.source = 'ai'
-      and coalesce(up.prioritization, 'rules') = 'rules'
       and t.provider_labels @> array['INBOX']::text[]
       and ${notTrashedSql(sql`t.provider_labels`)}
       and not ${otherThreadSql(sql`t.id`, sql`t.provider_labels`)}
@@ -297,7 +298,8 @@ export async function convergeRuleInsights(
 /**
  * Saves the user's choice. Switching to Rules re-scores the newest RULES_RECOMPUTE_LIMIT INBOX
  * threads in the same transaction, so the lists change on the next render. Switching to AI writes
- * no insight: the next scan reclassifies rule rows from the last 7 days.
+ * no insight: the next scan reclassifies rule rows from the last 7 days. Switching to Off only
+ * saves the preference; existing insights stay as they are.
  */
 export async function switchPrioritization(
   db: Db,

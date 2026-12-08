@@ -746,8 +746,42 @@ describe("rule-based priority during sync (spec M8 §3.2)", () => {
     });
   });
 
+  it("with Off chosen, writes no insight and leaves an existing one as it is", async () => {
+    const { base, userId, mailAccountId } = await connectedGmail();
+    await setPrioritization(db, userId, "off");
+    const gmail = createFakeGmail({
+      historyId: "100",
+      threads: { t1: [fakeMessage({ providerMessageId: "m1", providerThreadId: "t1" })] },
+    });
+    const deps = syncDeps(base, gmail);
+    await syncMailbox(deps, mailAccountId);
+    const threadId = await idOf("t1");
+    expect(await getThreadInsight(db, threadId)).toBeNull();
+
+    await aiInsightFor(threadId, "m1");
+    gmail.threads.t1?.push(
+      fakeMessage({
+        providerMessageId: "m2",
+        providerThreadId: "t1",
+        sentAt: new Date("2026-11-16T00:00:00Z"),
+      }),
+    );
+    gmail.history.push({
+      changedThreadIds: ["t1"],
+      deletedMessageIds: [],
+      historyId: "110",
+      nextPageToken: null,
+    });
+    await syncMailbox(deps, mailAccountId);
+    expect(await getThreadInsight(db, threadId)).toMatchObject({
+      source: "ai",
+      category: "low_priority",
+    });
+  });
+
   it("with Rules chosen, replaces an AI insight on the next sync of the thread", async () => {
-    const { base, mailAccountId } = await connectedGmail();
+    const { base, userId, mailAccountId } = await connectedGmail();
+    await setPrioritization(db, userId, "rules");
     const gmail = createFakeGmail({
       historyId: "100",
       threads: { t1: [fakeMessage({ providerMessageId: "m1", providerThreadId: "t1" })] },

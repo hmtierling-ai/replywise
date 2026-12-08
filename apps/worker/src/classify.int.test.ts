@@ -15,6 +15,7 @@ import {
   threadInsights,
   threads,
   upsertThreadInsight,
+  userPreferences,
 } from "@replywise/db";
 import {
   insertMailAccount,
@@ -104,7 +105,8 @@ describe("classifyThreadHandler", () => {
     );
     expect(ai.calls).toHaveLength(1);
     expect(ai.calls[0]?.apiKey).toBe("sk-ant-test-key");
-    expect(ai.calls[0]?.model).toBe("claude-opus-5-5");
+    // The preferences row was created by setPrioritization: the default model is Haiku.
+    expect(ai.calls[0]?.model).toBe("claude-haiku-5-5");
     expect(ai.calls[0]?.input.messages[0]?.text).toBe("Can you sign by Friday?");
     expect(await getThreadInsight(db, thread.id)).toMatchObject({
       category: "urgent",
@@ -163,17 +165,19 @@ describe("classifyThreadHandler", () => {
     expect(await getThreadInsight(db, thread.id)).toBeNull();
   });
 
-  it("makes no AI call when the user chose Rules since the scan", async () => {
+  it("makes no AI call when the user chose Rules or Off since the scan", async () => {
     const { db } = handle;
     const { alice, thread, m1 } = await seed();
-    await setPrioritization(db, alice.id, "rules");
     const ai = createFakeAiProvider({
       result: { urgency: 1, importance: 1, needsReply: false, reasons: ["x"] },
     });
-    await classifyThreadHandler({ db, encryptor, ai, logger })(
-      { threadId: thread.id, messageId: m1.id },
-      ctx,
-    );
+    for (const value of ["rules", "off"] as const) {
+      await setPrioritization(db, alice.id, value);
+      await classifyThreadHandler({ db, encryptor, ai, logger })(
+        { threadId: thread.id, messageId: m1.id },
+        ctx,
+      );
+    }
     expect(ai.calls).toHaveLength(0);
     expect(await getThreadInsight(db, thread.id)).toBeNull();
   });
@@ -373,10 +377,26 @@ describe("enqueueClassificationsHandler", () => {
     expect(threadIds).toHaveLength(2);
   });
 
-  it("enqueues nothing for users on Rules (spec M8 §3.3)", async () => {
+  it("enqueues nothing for users on Rules or Off (spec M8 §3.3)", async () => {
     const { db } = handle;
     const { alice } = await seed();
-    await setPrioritization(db, alice.id, "rules");
+    const enqueued: unknown[] = [];
+    const queue = {
+      async enqueue(name: string) {
+        enqueued.push(name);
+      },
+    } as unknown as JobQueue;
+    for (const value of ["rules", "off"] as const) {
+      await setPrioritization(db, alice.id, value);
+      await enqueueClassificationsHandler({ db, queue, logger })({}, ctx);
+    }
+    expect(enqueued).toEqual([]);
+  });
+
+  it("enqueues for a user with a valid key and no preferences row (AI by default)", async () => {
+    const { db } = handle;
+    const { alice } = await seed();
+    await db.delete(userPreferences).where(eq(userPreferences.userId, alice.id));
     const enqueued: unknown[] = [];
     const queue = {
       async enqueue(name: string) {
@@ -384,7 +404,7 @@ describe("enqueueClassificationsHandler", () => {
       },
     } as unknown as JobQueue;
     await enqueueClassificationsHandler({ db, queue, logger })({}, ctx);
-    expect(enqueued).toEqual([]);
+    expect(enqueued).toHaveLength(1);
   });
 
   it("converges AI insights of users on Rules and leaves AI users' insights alone", async () => {

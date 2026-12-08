@@ -1,10 +1,13 @@
 import type { InsightScores } from "./categories";
 import type { EmailAddress } from "./mail";
 
-/** How the inbox is sorted (spec M8 §3.3). Rules are the default for every user. */
-export const PRIORITIZATIONS = ["rules", "ai"] as const;
+/**
+ * How the inbox is sorted (spec M8 §3.3, Task 13): AI classification with the user's key (the
+ * default, also for users without a preferences row), free rules, or off (no automatic sorting).
+ */
+export const PRIORITIZATIONS = ["ai", "rules", "off"] as const;
 export type Prioritization = (typeof PRIORITIZATIONS)[number];
-export const DEFAULT_PRIORITIZATION: Prioritization = "rules";
+export const DEFAULT_PRIORITIZATION: Prioritization = "ai";
 
 export function isPrioritization(value: string): value is Prioritization {
   return (PRIORITIZATIONS as readonly string[]).includes(value);

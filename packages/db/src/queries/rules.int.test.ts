@@ -168,6 +168,8 @@ describe("applyRuleInsights", () => {
 
   it("keeps a current AI insight unless told to overwrite, and always replaces a stale one", async () => {
     const { userId, boxId } = await mailbox();
+    // overwriteAi only applies to owners whose row says Rules (no row means AI).
+    await setPrioritization(db, userId, "rules");
     const t = await thread(boxId);
     await upsertThreadInsight(db, aiInsight(t.threadId, t.messageId));
 
@@ -230,6 +232,20 @@ describe("switchPrioritization", () => {
       category: "needs_reply",
     });
   });
+
+  it("only saves the preference when switching to off, leaving insights as they are", async () => {
+    const { userId, boxId } = await mailbox();
+    const t = await thread(boxId);
+    const ruled = await thread(boxId);
+    await upsertThreadInsight(db, aiInsight(t.threadId, t.messageId));
+    await setPrioritization(db, userId, "rules");
+    await applyRuleInsights(db, { userId, threadIds: [ruled.threadId], overwriteAi: true });
+
+    expect(await switchPrioritization(db, userId, "off")).toBe(0);
+    expect(await getPrioritization(db, userId)).toBe("off");
+    expect(await getThreadInsight(db, t.threadId)).toMatchObject({ source: "ai" });
+    expect(await getThreadInsight(db, ruled.threadId)).toMatchObject({ source: "rules" });
+  });
 });
 
 describe("markThreadAnswered on rule rows", () => {
@@ -285,31 +301,37 @@ describe("AI users keep their AI insight for the same message", () => {
 });
 
 describe("convergeRuleInsights", () => {
-  it("re-scores AI rows of rules users and leaves AI users' rows alone", async () => {
+  it("re-scores AI rows of rules users only; AI, Off and missing-row (AI) users keep theirs", async () => {
     const rulesUser = await mailbox();
     const defaultUser = await mailbox();
     const aiUser = await mailbox();
+    const offUser = await mailbox();
     await setPrioritization(db, rulesUser.userId, "rules");
     await setPrioritization(db, aiUser.userId, "ai");
+    await setPrioritization(db, offUser.userId, "off");
     const r = await thread(rulesUser.boxId);
     const d = await thread(defaultUser.boxId);
     const a = await thread(aiUser.boxId);
-    for (const t of [r, d, a]) await upsertThreadInsight(db, aiInsight(t.threadId, t.messageId));
-
-    expect(await convergeRuleInsights(db)).toEqual({ users: 2, threads: 2 });
-
-    for (const t of [r, d]) {
-      expect(await getThreadInsight(db, t.threadId)).toMatchObject({
-        source: "rules",
-        category: "needs_reply",
-      });
+    const o = await thread(offUser.boxId);
+    for (const t of [r, d, a, o]) {
+      await upsertThreadInsight(db, aiInsight(t.threadId, t.messageId));
     }
-    expect(await getThreadInsight(db, a.threadId)).toMatchObject({ source: "ai" });
+
+    expect(await convergeRuleInsights(db)).toEqual({ users: 1, threads: 1 });
+
+    expect(await getThreadInsight(db, r.threadId)).toMatchObject({
+      source: "rules",
+      category: "needs_reply",
+    });
+    for (const t of [d, a, o]) {
+      expect(await getThreadInsight(db, t.threadId)).toMatchObject({ source: "ai" });
+    }
     expect(await convergeRuleInsights(db)).toEqual({ users: 0, threads: 0 });
   });
 
   it("skips AI rows rules cannot score and honours the limit, newest first", async () => {
-    const { boxId } = await mailbox();
+    const { userId, boxId } = await mailbox();
+    await setPrioritization(db, userId, "rules");
     const later = new Date(T.getTime() + 60_000);
     const older = await thread(boxId);
     const newest = await thread(boxId);

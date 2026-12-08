@@ -158,13 +158,16 @@ export const userPreferences = pgTable(
       .default(DEFAULT_AI_MODELS.classification),
     generationModel: text("generation_model").notNull().default(DEFAULT_AI_MODELS.generation),
     bodyCacheDays: smallint("body_cache_days").notNull().default(14),
-    /** Inbox priority: free rules (default) or AI classification with the user's key. */
-    prioritization: text("prioritization").$type<Prioritization>().notNull().default("rules"),
+    /** Inbox priority: AI classification with the user's key (default), free rules, or off. */
+    prioritization: text("prioritization").$type<Prioritization>().notNull().default("ai"),
     updatedAt: updatedAt(),
   },
   (t) => [
     check("user_preferences_body_cache_days_range", sql`${t.bodyCacheDays} between 1 and 30`),
-    check("user_preferences_prioritization_check", sql`${t.prioritization} in ('rules', 'ai')`),
+    check(
+      "user_preferences_prioritization_check",
+      sql`${t.prioritization} in ('ai', 'rules', 'off')`,
+    ),
   ],
 );
 

@@ -54,8 +54,15 @@ describe("setPrioritizationAction", () => {
     expect(switchPrioritization).toHaveBeenCalledWith({}, "user-1", "ai");
   });
 
+  it("switches to off", async () => {
+    await expect(setPrioritizationAction(form({ prioritization: "off" }))).rejects.toThrow(
+      "NEXT_REDIRECT /settings/ai?saved=priority_off",
+    );
+    expect(switchPrioritization).toHaveBeenCalledWith({}, "user-1", "off");
+  });
+
   it("rejects anything else without saving", async () => {
-    for (const value of ["", "AI", "both"]) {
+    for (const value of ["", "AI", "both", "none"]) {
       await expect(setPrioritizationAction(form({ prioritization: value }))).rejects.toThrow(
         "NEXT_REDIRECT /settings/ai?error=invalid_priority",
       );

@@ -136,7 +136,7 @@ export async function setClassificationModel(
     });
 }
 
-/** Inbox priority (spec M8 §3.3); users without a preferences row are on rules. */
+/** Inbox priority (spec M8 §3.3); users without a preferences row are on AI, the default. */
 export async function getPrioritization(db: DbExecutor, userId: string): Promise<Prioritization> {
   const [row] = await db
     .select({ value: userPreferences.prioritization })
@@ -301,7 +301,8 @@ export async function summarizeAiUsage(
 }
 
 /**
- * Inbox threads of users who chose AI priority (spec M8 §3.3) whose last message is at or after
+ * Inbox threads of users on AI priority (spec M8 §3.3; no preferences row means AI, the default;
+ * Rules and Off are skipped) whose last message is at or after
  * `since`, whose newest message is not from the user, that are not Other (spec M6 §4), and whose
  * insight is missing, older than that message, or written by rules, whose owner has a valid key
  * on an active mailbox. Newest first. Each row names the owner, so the scan can apply the
@@ -328,7 +329,7 @@ export async function listThreadsPendingClassification(
     join ${mailAccounts} ma on ma.id = t.mail_account_id and ma.status = 'active'
     join ${aiCredentials} c
       on c.user_id = ma.user_id and c.provider = 'anthropic' and c.status = 'valid'
-    join ${userPreferences} up on up.user_id = ma.user_id and up.prioritization = 'ai'
+    left join ${userPreferences} up on up.user_id = ma.user_id
     cross join lateral (
       select m.id, m.is_from_user
       from ${messages} m
@@ -338,6 +339,7 @@ export async function listThreadsPendingClassification(
     ) latest
     left join ${threadInsights} ti on ti.thread_id = t.id
     where t.last_message_at >= ${since.toISOString()}::timestamptz
+      and coalesce(up.prioritization, 'ai') = 'ai'
       and t.provider_labels @> array['INBOX']::text[]
       and ${notTrashedSql(sql`t.provider_labels`)}
       and not ${otherThreadSql(sql`t.id`, sql`t.provider_labels`)}

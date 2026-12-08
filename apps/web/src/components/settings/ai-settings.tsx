@@ -1,4 +1,4 @@
-import { CLASSIFICATION_MODELS, estimateCostUsd } from "@replywise/core";
+import { CLASSIFICATION_MODELS, estimateCostUsd, type Prioritization } from "@replywise/core";
 import {
   getAiCredentialSummary,
   getClassificationModel,
@@ -28,18 +28,22 @@ const STATUS = {
 
 const PRIORITY_OPTIONS = [
   {
-    value: "rules",
-    label: "Rules (free)",
+    value: "ai",
+    label: "AI (recommended)",
     description:
-      "Sorted instantly from Gmail's labels, who wrote and whether the mail was sent to you. No AI calls.",
+      "Claude sorts your mail; uses your Anthropic key (Claude Haiku costs about US$0.0002 per email).",
   },
   {
-    value: "ai",
-    label: "AI",
-    description:
-      "Your Anthropic key classifies new inbox mail from the last 7 days. Anthropic bills your key.",
+    value: "rules",
+    label: "Rules (free, basic)",
+    description: "Simple rules from Gmail labels and senders; no AI cost.",
   },
-] as const;
+  {
+    value: "off",
+    label: "Off",
+    description: "No automatic sorting; saves all classification tokens.",
+  },
+] as const satisfies ReadonlyArray<{ value: Prioritization; label: string; description: string }>;
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const usd = (n: number) => (n < 0.01 ? "< $0.01" : `$${n.toFixed(2)}`);

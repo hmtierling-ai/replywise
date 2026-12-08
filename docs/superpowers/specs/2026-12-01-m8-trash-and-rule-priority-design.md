@@ -11,7 +11,7 @@
 |---|---|
 | Delete | Move Gmail threads to Trash (recoverable for 30 days in Gmail), one thread or several at once, with an Undo that untrashes. No permanent delete. |
 | Permission | Add `https://www.googleapis.com/auth/gmail.modify` to the Gmail scopes. Mailboxes connected before M8 keep working; only Trash is disabled until the user reconnects once. |
-| Priority | Rules by default (free, instant, deterministic). AI classification becomes an opt-in setting. |
+| Priority | ~~Rules by default (free, instant, deterministic). AI classification becomes an opt-in setting.~~ Revised 2026-12-07 (see §4): AI classification by default with Claude Haiku 5.5; Rules stay as a free, basic option; Off turns classification off. |
 | Motivation | Cost. Measured on 2026-12-01: since M6 only ~4 classifications/week reach the AI (Haiku ≈ US$0.0002 each); the larger spend is Summarize/Generate on Opus, which stay as they are. |
 | Out of scope | Archive, permanent delete, Outlook trash, user-defined rules (VIP senders, custom keywords), changing Summarize/Generate. |
 
@@ -79,6 +79,10 @@ Precedence (first match wins):
 - §3.2 switching to Rules re-scores the user's newest 1000 INBOX non-Other threads in one transaction. Users whose preference is Rules but who still have older AI-sourced insights (all existing users, since Rules is the default) are converged by the minutely scan: each run re-scores up to 200 of their AI-sourced INBOX threads by rules.
 - §3.3 `thread_insights.ai_provider` becomes nullable, with a CHECK requiring it when `source = 'ai'`.
 - Auto-draft stays tied to AI classification; under Rules it does not run.
+
+### Plan-time note (2026-12-07, Task 13)
+
+- After a real test, the §1 Priority decision is reversed: rules scored many marketing emails needs_reply or urgent, and marketing senders without list headers defeat the bulk detection. AI classification is the default again (`DEFAULT_PRIORITIZATION = 'ai'`; a missing preferences row means AI), with Claude Haiku 5.5 as the default classification model. Rules stay as a free, basic option, and a third value, `'off'`, turns classification off (no sync-time rules, no scan, no convergence, no paid call, no auto-draft; existing insights stay). Migration 0007 moves every `'rules'` row to `'ai'`, since 0005 had put everyone on Rules by default.
 
 ## 5. Testing
 - Unit: `prioritizeByRules` table tests (every rule, precedence, automated-sender patterns, accent-insensitive terms, Cc-only); Gmail trash/untrash client; action input validation and code mapping; rate-limit.

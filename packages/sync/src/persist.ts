@@ -25,7 +25,8 @@ export interface PersistAccount {
 
 /**
  * Writes parsed threads (inside the caller's transaction). Draft messages are dropped; threads
- * left without messages are deleted. Then scores the stored threads with rules (spec M8 §3.2).
+ * left without messages are deleted. Then scores the stored threads with rules (spec M8 §3.2),
+ * unless the user turned classification off.
  */
 export async function persistThreads(
   tx: DbExecutor,
@@ -92,10 +93,12 @@ export async function persistThreads(
   }
 
   // Rule-based priority (spec M8 §3.2): free and instant, in this transaction. Only INBOX threads
-  // that are not Other and whose newest message is inbound are scored. With AI chosen, an AI
-  // insight for the same newest message is kept; stale AI rows and rule rows are replaced.
+  // that are not Other and whose newest message is inbound are scored. With AI chosen (or no
+  // preferences row), an AI insight for the same newest message is kept; stale AI rows and rule
+  // rows are replaced until the next scan. With Off chosen, no insight is written or replaced.
   if (storedThreadIds.length > 0) {
     const prioritization = await getPrioritization(tx, account.userId);
+    if (prioritization === "off") return;
     await applyRuleInsights(tx, {
       userId: account.userId,
       threadIds: storedThreadIds,

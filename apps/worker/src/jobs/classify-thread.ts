@@ -58,7 +58,7 @@ async function classify(
   if (!latest || latest.isFromUser) return;
   // A newer message has its own job; do not pay for a stale one.
   if (latest.id !== messageId) return;
-  // The user switched to Rules after the scan (spec M8 §3.3): no paid call.
+  // The user switched to Rules or Off after the scan (spec M8 §3.3): no paid call, no auto-draft.
   if ((await getPrioritization(deps.db, source.userId)) !== "ai") return;
   const existing = await getThreadInsight(deps.db, threadId);
   // An AI insight for this message is final; a rule insight for it is what AI replaces.

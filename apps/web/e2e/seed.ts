@@ -83,7 +83,10 @@ export async function withSeed<T>(
       },
     ) => Promise<string>;
     gmailMailbox: (userEmail: string, options?: { grantedScopes?: string[] }) => Promise<string>;
-    preferences: (userEmail: string, input: { prioritization: "rules" | "ai" }) => Promise<void>;
+    preferences: (
+      userEmail: string,
+      input: { prioritization: "ai" | "rules" | "off" },
+    ) => Promise<void>;
     usage: (
       userEmail: string,
       task: "classify" | "summarize" | "draft",

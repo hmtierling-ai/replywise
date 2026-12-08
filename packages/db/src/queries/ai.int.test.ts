@@ -1,4 +1,5 @@
 import { AI_HOURLY_LIMITS, deriveCategory } from "@replywise/core";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../client";
 import { aiUsageEvents, threadInsights } from "../schema/ai";
@@ -124,11 +125,14 @@ describe("AI credentials", () => {
 });
 
 describe("classification model preference", () => {
-  it("defaults to Opus 5.5 and stores a choice", async () => {
+  it("defaults to Haiku 5.5 (with or without a preferences row) and stores a choice", async () => {
     const alice = await insertUser(db);
-    expect(await getClassificationModel(db, alice.id)).toBe("claude-opus-5-5");
-    await setClassificationModel(db, alice.id, "claude-haiku-5-5");
     expect(await getClassificationModel(db, alice.id)).toBe("claude-haiku-5-5");
+    // A row created for another preference takes the column default.
+    await setPrioritization(db, alice.id, "rules");
+    expect(await getClassificationModel(db, alice.id)).toBe("claude-haiku-5-5");
+    await setClassificationModel(db, alice.id, "claude-opus-5-5");
+    expect(await getClassificationModel(db, alice.id)).toBe("claude-opus-5-5");
   });
 });
 
@@ -280,7 +284,7 @@ describe("listThreadsPendingClassification branches", () => {
       status: "unverified",
       lastValidatedAt: null,
     });
-    // Bob chose AI: only the unverified key keeps him out (spec M8 §3.3 defaults to rules).
+    // Bob chose AI: only the unverified key keeps him out.
     await setPrioritization(db, bob.id, "ai");
     expect(await listThreadsPendingClassification(db, since)).toEqual([
       {
@@ -556,23 +560,47 @@ describe("listThreadsPendingClassification and the hourly limit", () => {
 });
 
 describe("prioritization preference and insight source (spec M8 §3.3)", () => {
-  it("defaults to rules and stores the user's choice", async () => {
+  it("defaults to AI and stores the user's choice, Off included", async () => {
     const alice = await insertUser(db);
-    expect(await getPrioritization(db, alice.id)).toBe("rules");
-    await setPrioritization(db, alice.id, "ai");
     expect(await getPrioritization(db, alice.id)).toBe("ai");
     await setPrioritization(db, alice.id, "rules");
     expect(await getPrioritization(db, alice.id)).toBe("rules");
+    await setPrioritization(db, alice.id, "off");
+    expect(await getPrioritization(db, alice.id)).toBe("off");
+    await setPrioritization(db, alice.id, "ai");
+    expect(await getPrioritization(db, alice.id)).toBe("ai");
   });
 
-  it("lists nothing for users on Rules, even with a valid key", async () => {
+  it("creates preference rows on AI and rejects unknown values (migration 0007)", async () => {
+    const alice = await insertUser(db);
+    await setClassificationModel(db, alice.id, "claude-opus-5-5");
+    expect(await getPrioritization(db, alice.id)).toBe("ai");
+    const bad = await db
+      .execute(
+        sql`update user_preferences set prioritization = 'bogus' where user_id = ${alice.id}`,
+      )
+      .catch((error: unknown) => error);
+    expect(pgErrorCode(bad)).toBe("23514");
+  });
+
+  it("lists users with no preferences row (AI by default) and skips Rules and Off", async () => {
     const alice = await insertUser(db);
     const box = await insertMailAccount(db, alice.id);
     await inboxThread(box.id, new Date(now.getTime() - DAY));
-    await validKey(alice.id);
+    await saveAiCredential(db, {
+      userId: alice.id,
+      keyCiphertext: Buffer.from("ct"),
+      keyHint: "abcd",
+      status: "valid",
+      lastValidatedAt: now,
+    });
     expect(await listThreadsPendingClassification(db, since)).toHaveLength(1);
     await setPrioritization(db, alice.id, "rules");
     expect(await listThreadsPendingClassification(db, since)).toEqual([]);
+    await setPrioritization(db, alice.id, "off");
+    expect(await listThreadsPendingClassification(db, since)).toEqual([]);
+    await setPrioritization(db, alice.id, "ai");
+    expect(await listThreadsPendingClassification(db, since)).toHaveLength(1);
   });
 
   it("re-lists a thread whose insight for the newest message came from rules", async () => {

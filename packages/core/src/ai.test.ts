@@ -3,6 +3,7 @@ import {
   AI_HOURLY_LIMITS,
   AI_LIMIT_WINDOW_MS,
   CLASSIFICATION_MODELS,
+  DEFAULT_AI_MODELS,
   estimateCostUsd,
   isClassificationModel,
   REPLY_TONE_META,
@@ -24,6 +25,13 @@ describe("classification models", () => {
     expect(CLASSIFICATION_MODELS.map((m) => m.id)).toEqual(["claude-opus-5-5", "claude-haiku-5-5"]);
     expect(isClassificationModel("claude-haiku-5-5")).toBe(true);
     expect(isClassificationModel("gpt-4")).toBe(false);
+  });
+
+  it("defaults classification to Haiku 5.5 and generation to Opus 5.5", () => {
+    expect(DEFAULT_AI_MODELS).toEqual({
+      classification: "claude-haiku-5-5",
+      generation: "claude-opus-5-5",
+    });
   });
 
   it("estimates cost from per-million-token prices", () => {
