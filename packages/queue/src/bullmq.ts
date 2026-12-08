@@ -19,9 +19,12 @@ const DEFAULT_JOB_OPTIONS = {
   removeOnFail: { age: 7 * 24 * 3600 },
 } as const;
 
-/** BullMQ requires maxRetriesPerRequest: null for blocking worker connections. */
+/**
+ * BullMQ requires maxRetriesPerRequest: null for blocking worker connections.
+ * family 0: Railway's private network resolves both IPv4 and IPv6 (spec M7b §1.2).
+ */
 export function createRedisConnection(url: string): Redis {
-  return new Redis(url, { maxRetriesPerRequest: null });
+  return new Redis(url, { maxRetriesPerRequest: null, family: 0 });
 }
 
 /**
@@ -33,6 +36,7 @@ export function createProducerConnection(url: string): Redis {
     maxRetriesPerRequest: 1,
     enableOfflineQueue: false,
     connectTimeout: 5_000,
+    family: 0,
   });
 }
 

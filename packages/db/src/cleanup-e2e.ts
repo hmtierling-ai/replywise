@@ -17,6 +17,15 @@ export interface E2eCleanupCounts {
   auditLogs: number;
 }
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** cleanup:e2e deletes users; it may only ever run against a local Postgres (spec M7b §1.6). */
+export function assertLocalDatabase(url: string): void {
+  if (!LOCAL_HOSTS.has(new URL(url).hostname)) {
+    throw new Error("cleanup:e2e: refusing a non-local database host");
+  }
+}
+
 /**
  * Parses the cleanup:e2e CLI arguments. Only `--apply` is accepted (plus the `--` separator pnpm
  * may forward); anything else throws, so a typo never silently turns into a dry run or a delete.
