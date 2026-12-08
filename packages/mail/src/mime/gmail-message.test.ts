@@ -208,3 +208,43 @@ describe("parseGmailMessage", () => {
     expect(parsed.hasAttachments).toBe(true);
   });
 });
+
+describe("parseGmailMessage isBulk", () => {
+  const withHeaders = (extra: Array<{ name: string; value: string }>) =>
+    parseGmailMessage(
+      message({
+        payload: {
+          mimeType: "text/plain",
+          headers: [{ name: "From", value: "a@x.com" }, ...extra],
+        },
+      }),
+    );
+
+  it("is true for a non-empty List-Unsubscribe, in any header case", () => {
+    expect(withHeaders([{ name: "list-unsubscribe", value: "<mailto:u@x.com>" }]).isBulk).toBe(
+      true,
+    );
+    expect(withHeaders([{ name: "List-Unsubscribe", value: "  " }]).isBulk).toBe(false);
+  });
+
+  it("is true for a non-empty List-Id", () => {
+    expect(withHeaders([{ name: "LIST-ID", value: "<news.x.com>" }]).isBulk).toBe(true);
+    expect(withHeaders([{ name: "List-Id", value: "" }]).isBulk).toBe(false);
+  });
+
+  it("is true for Precedence bulk, list or junk only", () => {
+    for (const value of ["bulk", " List ", "JUNK"]) {
+      expect(withHeaders([{ name: "Precedence", value }]).isBulk, value).toBe(true);
+    }
+    expect(withHeaders([{ name: "Precedence", value: "first-class" }]).isBulk).toBe(false);
+  });
+
+  it("is true for Auto-Submitted other than no", () => {
+    expect(withHeaders([{ name: "Auto-Submitted", value: "auto-generated" }]).isBulk).toBe(true);
+    expect(withHeaders([{ name: "Auto-Submitted", value: " No " }]).isBulk).toBe(false);
+  });
+
+  it("is false for plain headers", () => {
+    expect(parseGmailMessage(message()).isBulk).toBe(false);
+  });
+});

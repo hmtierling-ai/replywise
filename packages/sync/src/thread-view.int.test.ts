@@ -70,7 +70,11 @@ describe("loadThreadForUser", () => {
       { text: "two", html: null },
     ]);
     expect(view?.bodiesUnavailable).toBe(false);
-    expect(view?.mailbox).toEqual({ provider: "gmail", emailAddress: "me@gmail.com" });
+    expect(view?.mailbox).toEqual({
+      provider: "gmail",
+      emailAddress: "me@gmail.com",
+      canTrash: false,
+    });
     expect(gmail.calls.factory).toBe(factoryCalls);
   });
 

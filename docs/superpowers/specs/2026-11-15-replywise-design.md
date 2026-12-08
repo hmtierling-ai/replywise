@@ -147,7 +147,7 @@ There are **two independent OAuth relationships**, deliberately separated:
    2. Callback `/api/oauth/{gmail|outlook}/callback` verifies the session user equals the state row's user, state not expired, single-use (row deleted in the same transaction).
    3. Exchanges code → tokens; verifies **all required scopes were granted** (Google lets users untick scopes); fetches the profile email.
    4. Upserts `mail_accounts` with encrypted tokens, writes `audit_logs`, enqueues `mailbox.sync` (initial backfill).
-   - **Scopes — Gmail:** `gmail.readonly`, `gmail.compose` (required for `drafts.create`; Google has no draft-only scope, so the "never send" guarantee is enforced in code, §8). **Microsoft Graph:** `offline_access`, `User.Read`, `Mail.ReadWrite` (drafts). **`Mail.Send` is never requested.**
+   - **Scopes — Gmail:** `gmail.readonly`, `gmail.compose` (required for `drafts.create`; Google has no draft-only scope, so the "never send" guarantee is enforced in code, §8), and since M8 `gmail.modify`, used only for `threads.trash` / `threads.untrash` (Delete and Undo, never permanent delete); mailboxes granted before M8 stay active and only Trash waits for a reconnect. **Microsoft Graph:** `offline_access`, `User.Read`, `Mail.ReadWrite` (drafts). **`Mail.Send` is never requested.**
    - **Refresh:** the worker refreshes when `expiresAt − 5 min` has passed, under a per-mailbox Redis lock so concurrent jobs don't race and invalidate rotating refresh tokens (Microsoft rotates). `invalid_grant` → status `needs_reauth`, sync paused, UI banner to reconnect.
    - **Disconnect:** revoke at provider (Google `oauth2/revoke`; Microsoft has no per-app revoke API — we delete tokens and link the user to their account's app-permissions page), delete the `mail_accounts` row (cascades threads, messages, insights, drafts), remove scheduled jobs, audit log.
    - **Launch requirements (not code, but blocking):** Gmail restricted scopes require Google OAuth app verification + annual CASA assessment before public launch (≤100 test users until then). Microsoft requires publisher verification for multi-tenant apps to avoid "unverified" consent warnings.
@@ -230,6 +230,7 @@ Each milestone gets its own implementation plan and ends in working, tested soft
 | **M7a App hardening** | Per-user AI limits, nonce-based CSP, trusted client-IP header, OAuth callback fixes, bounded enqueue, pino logging in web, M6 follow-ups, e2e on a separate test database. Spec: `docs/superpowers/specs/2026-11-30-m7a-app-hardening-design.md`. |
 | **M7b Production (Railway)** | Railway deployment of the web and worker images with managed Postgres/Redis, KMS or sealed-variable KEK, error tracking with scrubbing, production redirect URIs. |
 | **M7c Public launch** | Privacy policy, Google verification/CASA and Microsoft publisher verification prep. |
+| **M8 Trash + rule priority** | Move Gmail threads to Trash (single and bulk, Undo; needs `gmail.modify`), rule-based priority by default with AI classification as an opt-in setting. Spec: `docs/superpowers/specs/2026-12-01-m8-trash-and-rule-priority-design.md`. |
 | Post-MVP | Push sync, billing (Stripe), more AI providers, teams. |
 
 ## 11. Folder structure

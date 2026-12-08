@@ -16,6 +16,9 @@ export function InsightPanel({ insight }: { insight: ThreadInsight }) {
         {insight.needsReply ? (
           <span className="text-muted-foreground">· Needs your reply</span>
         ) : null}
+        <span className="ml-auto text-xs text-muted-foreground">
+          {insight.source === "rules" ? "Sorted by rules" : "Sorted by AI"}
+        </span>
       </div>
       <ul className="mt-2 list-disc pl-5 text-sm">
         {insight.reasons.map((reason) => (

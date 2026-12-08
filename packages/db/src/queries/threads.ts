@@ -51,8 +51,20 @@ export function otherThreadSql(threadId: AnyColumn | SQL, labels: AnyColumn | SQ
     ))`;
 }
 
+/**
+ * Not in Gmail's Trash (spec M8 §2.3). Thread labels are the union of the messages' labels, so
+ * TRASH alone may mean one trashed message in a live conversation. A thread counts as trashed only
+ * when it carries TRASH and is no longer in the inbox (a full trash, here or in Gmail, removes
+ * INBOX), matching what Gmail shows. Every list, count and scan uses this helper. Pass columns
+ * (`threads.providerLabels`) or raw aliases (sql`t.provider_labels`).
+ */
+export function notTrashedSql(labels: AnyColumn | SQL): SQL {
+  return sql`(not (${labels} @> array['TRASH']::text[]) or ${labels} @> array['INBOX']::text[])`;
+}
+
 const notOther = () => sql`not ${otherThreadSql(threads.id, threads.providerLabels)}`;
-const inInbox = () => arrayContains(threads.providerLabels, ["INBOX"]);
+const inInbox = () =>
+  sql`(${arrayContains(threads.providerLabels, ["INBOX"])} and ${notTrashedSql(threads.providerLabels)})`;
 
 /** Select shape of `InboxThread` (threads + mailbox address + optional insight). */
 export const threadListColumns = {
@@ -107,7 +119,7 @@ export async function listSentThreads(
   return selectThreads(
     db,
     userId,
-    [arrayContains(threads.providerLabels, ["SENT"])],
+    [arrayContains(threads.providerLabels, ["SENT"]), notTrashedSql(threads.providerLabels)],
     options.limit ?? 50,
   );
 }
@@ -166,6 +178,7 @@ export interface ThreadDetail {
     id: string;
     provider: MailProviderId;
     emailAddress: string;
+    grantedScopes: string[];
     status: "active" | "needs_reauth" | "error";
   };
   messages: Array<typeof messages.$inferSelect>;
@@ -188,6 +201,7 @@ export async function getThreadForUser(
         id: mailAccounts.id,
         provider: mailAccounts.provider,
         emailAddress: mailAccounts.emailAddress,
+        grantedScopes: mailAccounts.grantedScopes,
         status: mailAccounts.status,
       },
     })

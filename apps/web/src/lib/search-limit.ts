@@ -6,6 +6,8 @@ export interface LimiterStore {
   setIfAbsent(key: string, value: string, ttlMs: number): Promise<boolean>;
   /** INCR with a TTL; returns the new value. */
   increment(key: string, ttlMs: number): Promise<number>;
+  /** INCRBY `amount` with a TTL; returns the new value. */
+  incrementBy(key: string, amount: number, ttlMs: number): Promise<number>;
   /** Deletes the key only while it still holds `value` (atomic compare-and-delete). */
   removeIfEquals(key: string, value: string): Promise<boolean>;
 }

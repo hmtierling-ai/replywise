@@ -19,6 +19,7 @@ import {
   SAVE_STALE_MS,
   saveAiCredential,
   setAutoDraft,
+  setPrioritization,
   setWritingPreferences,
   summarizeAiUsage,
   threadInsights,
@@ -113,6 +114,8 @@ async function seed() {
     writingStyleNotes: "Short sentences.",
     generationModel: "claude-opus-5-5",
   });
+  // The auto-draft tests run classification, which needs AI priority (spec M8 §3.3).
+  await setPrioritization(db, user.id, "ai");
   return { user, account, thread, m1 };
 }
 

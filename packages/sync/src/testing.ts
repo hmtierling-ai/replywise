@@ -17,6 +17,7 @@ export function fakeMessage(overrides: Partial<ParsedMessage> = {}): ParsedMessa
     sentAt: new Date("2026-11-15T00:00:00Z"),
     labelIds: ["INBOX"],
     hasAttachments: false,
+    isBulk: false,
     bodyText: "Body",
     bodyHtml: null,
     ...overrides,

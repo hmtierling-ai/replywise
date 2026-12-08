@@ -1,9 +1,11 @@
 import type { Encryptor } from "@replywise/crypto";
 import {
+  applyRuleInsights,
   type DbExecutor,
   deleteMessagesNotIn,
   deleteThreadsByProviderIds,
   getBodyCacheDays,
+  getPrioritization,
   markThreadAnswered,
   setMessageBody,
   upsertMessage,
@@ -23,7 +25,8 @@ export interface PersistAccount {
 
 /**
  * Writes parsed threads (inside the caller's transaction). Draft messages are dropped; threads
- * left without messages are deleted.
+ * left without messages are deleted. Then scores the stored threads with rules (spec M8 §3.2),
+ * unless the user turned classification off.
  */
 export async function persistThreads(
   tx: DbExecutor,
@@ -35,6 +38,7 @@ export async function persistThreads(
   const expiresAt = new Date(now.getTime() + (await getBodyCacheDays(tx, account.userId)) * DAY_MS);
   const owner = account.emailAddress.toLowerCase();
 
+  const storedThreadIds: string[] = [];
   for (const fetched of parsed) {
     // Gmail returns unsent drafts inside threads; they are not mail and must not be stored.
     const thread = {
@@ -46,6 +50,7 @@ export async function persistThreads(
       continue;
     }
     const threadId = await upsertThread(tx, account.id, summarizeThread(thread));
+    storedThreadIds.push(threadId);
     // Newest kept message, ordered like the classification scan: sent_at, then id (uuid order
     // equals lowercase-hex string order).
     let newest: { sentAt: Date; id: string; isFromUser: boolean } | null = null;
@@ -63,6 +68,7 @@ export async function persistThreads(
         sentAt: message.sentAt,
         isFromUser,
         hasAttachments: message.hasAttachments,
+        isBulk: message.isBulk,
       });
       const sentAt = message.sentAt.getTime();
       const newestAt = newest?.sentAt.getTime() ?? Number.NEGATIVE_INFINITY;
@@ -84,5 +90,19 @@ export async function persistThreads(
     // The user answered last: drop the thread out of Needs Reply now, with no AI call (the scan
     // skips it). A no-op when there is no insight or it does not need a reply.
     if (newest?.isFromUser) await markThreadAnswered(tx, threadId);
+  }
+
+  // Rule-based priority (spec M8 §3.2): free and instant, in this transaction. Only INBOX threads
+  // that are not Other and whose newest message is inbound are scored. With AI chosen (or no
+  // preferences row), an AI insight for the same newest message is kept; stale AI rows and rule
+  // rows are replaced until the next scan. With Off chosen, no insight is written or replaced.
+  if (storedThreadIds.length > 0) {
+    const prioritization = await getPrioritization(tx, account.userId);
+    if (prioritization === "off") return;
+    await applyRuleInsights(tx, {
+      userId: account.userId,
+      threadIds: storedThreadIds,
+      overwriteAi: prioritization === "rules",
+    });
   }
 }

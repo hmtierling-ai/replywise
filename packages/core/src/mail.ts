@@ -29,3 +29,20 @@ export function replySubject(subject: string): string {
   const s = subject.replace(/[\r\n]+/g, " ").trim();
   return /^re:/i.test(s) ? s : `Re: ${s}`;
 }
+
+/** Gmail scope that allows moving threads to and from Trash (spec M8 §2.1). */
+export const GMAIL_MODIFY_SCOPE = "https://www.googleapis.com/auth/gmail.modify";
+
+/** Most threads one trash or untrash request may move (spec M8 §2.3). */
+export const TRASH_MAX_THREADS = 50;
+
+/**
+ * Trash works for Gmail mailboxes whose stored grant includes gmail.modify. Mailboxes connected
+ * before M8 lack it and stay active; they need one reconnect (spec M8 §2.1).
+ */
+export function canTrashMailbox(mailbox: {
+  provider: MailProviderId;
+  grantedScopes: readonly string[];
+}): boolean {
+  return mailbox.provider === "gmail" && mailbox.grantedScopes.includes(GMAIL_MODIFY_SCOPE);
+}

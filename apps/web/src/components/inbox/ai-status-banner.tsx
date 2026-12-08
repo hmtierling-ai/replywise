@@ -1,13 +1,17 @@
-import { getAiCredentialSummary } from "@replywise/db";
+import { getAiCredentialSummary, getPrioritization } from "@replywise/db";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 
-/** Reads the session and DB; render inside <Suspense>. */
+/** Reads the session and DB; render inside <Suspense>. Only users who chose AI need a key. */
 export async function AiStatusBanner() {
   const user = await requireUser();
-  const credential = await getAiCredentialSummary(getDb(), user.id);
-  if (credential?.status === "valid") return null;
+  const db = getDb();
+  const [prioritization, credential] = await Promise.all([
+    getPrioritization(db, user.id),
+    getAiCredentialSummary(db, user.id),
+  ]);
+  if (prioritization !== "ai" || credential?.status === "valid") return null;
   const rejected = credential?.status === "invalid";
   return (
     <p

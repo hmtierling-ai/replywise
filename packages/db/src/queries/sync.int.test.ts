@@ -52,6 +52,7 @@ const message = (overrides: Partial<MessageWrite> = {}): MessageWrite => ({
   sentAt: T0,
   isFromUser: false,
   hasAttachments: false,
+  isBulk: false,
   ...overrides,
 });
 

@@ -113,6 +113,8 @@ export const messages = pgTable(
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
     isFromUser: boolean("is_from_user").notNull().default(false),
     hasAttachments: boolean("has_attachments").notNull().default(false),
+    /** Bulk-mail headers (unsubscribe link, list id, ...); feeds rule priority. */
+    isBulk: boolean("is_bulk").notNull().default(false),
     /** Encrypted body cache; AAD = aad.messageBody(id). Purged at body_expires_at. */
     bodyCiphertext: bytea("body_ciphertext"),
     bodyExpiresAt: timestamp("body_expires_at", { withTimezone: true }),
@@ -124,5 +126,7 @@ export const messages = pgTable(
     index("messages_body_expires_idx")
       .on(t.bodyExpiresAt)
       .where(sql`${t.bodyExpiresAt} is not null`),
+    // "Known correspondent" lookups scan only the user's own sent messages (spec M8 §3.1).
+    index("messages_account_from_user_idx").on(t.mailAccountId).where(sql`${t.isFromUser}`),
   ],
 );

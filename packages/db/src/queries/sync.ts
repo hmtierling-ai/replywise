@@ -95,6 +95,7 @@ export interface MessageWrite {
   sentAt: Date;
   isFromUser: boolean;
   hasAttachments: boolean;
+  isBulk: boolean;
 }
 
 export async function upsertMessage(

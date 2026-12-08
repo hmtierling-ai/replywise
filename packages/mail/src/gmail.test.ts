@@ -1,6 +1,8 @@
+import { GMAIL_MODIFY_SCOPE } from "@replywise/core";
 import { describe, expect, it } from "vitest";
 import { createGmailOAuth, GMAIL_SCOPES } from "./gmail";
 import { OAuthError, ProviderHttpError } from "./http";
+import { missingScopes } from "./scopes";
 import type { FetchLike } from "./types";
 
 interface Recorded {
@@ -168,5 +170,22 @@ describe("Gmail OAuth provider", () => {
     const { fetchImpl } = fakeFetch([{ status: 401, body: { error: { code: 401 } } }]);
     const gmail = createGmailOAuth({ ...config, fetch: fetchImpl });
     await expect(gmail.getProfile("expired")).rejects.toBeInstanceOf(ProviderHttpError);
+  });
+});
+
+describe("Gmail scopes (spec M8 section 2.1)", () => {
+  it("requests gmail.modify and refuses a new grant without it", () => {
+    const provider = createGmailOAuth({ clientId: "id", clientSecret: "secret" });
+    expect(GMAIL_SCOPES).toContain(GMAIL_MODIFY_SCOPE);
+    expect(provider.requiredScopes).toContain(GMAIL_MODIFY_SCOPE);
+    expect(
+      missingScopes(
+        [
+          "https://www.googleapis.com/auth/gmail.readonly",
+          "https://www.googleapis.com/auth/gmail.compose",
+        ],
+        provider.requiredScopes,
+      ),
+    ).toEqual([GMAIL_MODIFY_SCOPE]);
   });
 });

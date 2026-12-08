@@ -7,3 +7,4 @@ export * from "./persist";
 export * from "./sync-mailbox";
 export * from "./thread-summary";
 export * from "./thread-view";
+export * from "./trash";

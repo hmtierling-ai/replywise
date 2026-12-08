@@ -2,8 +2,7 @@
 import Form from "next/form";
 import { useEffect, useRef } from "react";
 import { Input } from "@/components/ui/input";
-
-const TYPING_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
+import { isTypingTarget } from "@/lib/keyboard";
 
 /** Local search (spec M6 §5.1): GET /search?q=…; "/" focuses it unless the user is typing. */
 export function SearchBox({ defaultValue = "" }: { defaultValue?: string }) {
@@ -11,8 +10,7 @@ export function SearchBox({ defaultValue = "" }: { defaultValue?: string }) {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target && (target.isContentEditable || TYPING_TAGS.has(target.tagName))) return;
+      if (isTypingTarget(event.target)) return;
       event.preventDefault();
       ref.current?.focus();
     }

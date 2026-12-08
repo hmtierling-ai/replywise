@@ -45,6 +45,15 @@ export async function ready(redis: ReadyTarget): Promise<void> {
   }
 }
 
+/** Fail closed: a missing or failed INCR/INCRBY must never read as "0 requests so far". */
+function counted(results: Array<[Error | null, unknown]> | null): number {
+  const incr = results?.[0];
+  if (!incr || incr[0]) throw new Error("redis limiter increment failed");
+  const n = Number(incr[1]);
+  if (!Number.isFinite(n)) throw new Error("redis limiter increment failed");
+  return n;
+}
+
 /** Redis-backed limiter store: one fail-fast connection per process (survives dev reloads). */
 export function getLimiterStore(): LimiterStore {
   globalForLimiter.replywiseLimiterRedis ??= createProducerConnection(getEnv().REDIS_URL);
@@ -56,13 +65,11 @@ export function getLimiterStore(): LimiterStore {
     },
     async increment(key, ttlMs) {
       await ready(redis);
-      const results = await redis.multi().incr(key).pexpire(key, ttlMs).exec();
-      // Fail closed: a missing or failed INCR must never read as "0 requests so far".
-      const incr = results?.[0];
-      if (!incr || incr[0]) throw new Error("redis limiter increment failed");
-      const n = Number(incr[1]);
-      if (!Number.isFinite(n)) throw new Error("redis limiter increment failed");
-      return n;
+      return counted(await redis.multi().incr(key).pexpire(key, ttlMs).exec());
+    },
+    async incrementBy(key, amount, ttlMs) {
+      await ready(redis);
+      return counted(await redis.multi().incrby(key, amount).pexpire(key, ttlMs).exec());
     },
     async removeIfEquals(key, value) {
       await ready(redis);

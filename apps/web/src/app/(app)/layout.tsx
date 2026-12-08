@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { AccountMenu } from "@/components/app-shell/account-menu";
 import { AppShell } from "@/components/app-shell/app-shell";
 import { UserMenuSkeleton } from "@/components/app-shell/user-menu";
+import { TrashToastProvider } from "@/components/trash/trash-toast";
 import { loadNavCounts } from "@/lib/nav-counts";
 
 // proxy.ts gates these routes on the session cookie; AccountMenu verifies the session itself.
@@ -18,7 +19,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         </Suspense>
       }
     >
-      {children}
+      {/* Holds the "Moved to Trash — Undo" toast across navigation (spec M8 §2.4). */}
+      <TrashToastProvider>{children}</TrashToastProvider>
     </AppShell>
   );
 }

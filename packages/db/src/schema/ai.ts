@@ -1,4 +1,4 @@
-import { DEFAULT_AI_MODELS } from "@replywise/core";
+import { DEFAULT_AI_MODELS, type InsightSource, type Prioritization } from "@replywise/core";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -45,9 +45,12 @@ export const threadInsights = pgTable(
     classifiedThroughMessageId: uuid("classified_through_message_id")
       .notNull()
       .references(() => messages.id, { onDelete: "cascade" }),
-    aiProvider: aiProviderEnum("ai_provider").notNull(),
+    /** Null for rule rows (spec M8 §3.3). */
+    aiProvider: aiProviderEnum("ai_provider"),
     model: text("model").notNull(),
     promptVersion: text("prompt_version").notNull(),
+    /** Who wrote the row: rules during sync, or the AI scan (spec M8 §3.3). */
+    source: text("source").$type<InsightSource>().notNull().default("ai"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -55,6 +58,11 @@ export const threadInsights = pgTable(
     index("thread_insights_category_idx").on(t.category),
     check("thread_insights_urgency_range", sql`${t.urgency} between 1 and 5`),
     check("thread_insights_importance_range", sql`${t.importance} between 1 and 5`),
+    check("thread_insights_source_check", sql`${t.source} in ('rules', 'ai')`),
+    check(
+      "thread_insights_ai_provider_check",
+      sql`${t.source} = 'rules' or ${t.aiProvider} is not null`,
+    ),
   ],
 );
 
@@ -150,10 +158,16 @@ export const userPreferences = pgTable(
       .default(DEFAULT_AI_MODELS.classification),
     generationModel: text("generation_model").notNull().default(DEFAULT_AI_MODELS.generation),
     bodyCacheDays: smallint("body_cache_days").notNull().default(14),
+    /** Inbox priority: AI classification with the user's key (default), free rules, or off. */
+    prioritization: text("prioritization").$type<Prioritization>().notNull().default("ai"),
     updatedAt: updatedAt(),
   },
   (t) => [
     check("user_preferences_body_cache_days_range", sql`${t.bodyCacheDays} between 1 and 30`),
+    check(
+      "user_preferences_prioritization_check",
+      sql`${t.prioritization} in ('ai', 'rules', 'off')`,
+    ),
   ],
 );
 

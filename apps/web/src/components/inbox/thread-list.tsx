@@ -1,10 +1,11 @@
-import { CATEGORY_META, type InboxCategory } from "@replywise/core";
+import { CATEGORY_META, canTrashMailbox, type InboxCategory } from "@replywise/core";
 import {
   type InboxThread,
   listInboxThreads,
   listMailAccounts,
   listOtherThreads,
   listSentThreads,
+  type MailAccountSummary,
   type OtherTab,
   type SearchThread,
   type ThreadLocation,
@@ -15,6 +16,7 @@ import { CategoryBadge } from "@/components/inbox/category-badge";
 import { EmptyInbox } from "@/components/inbox/empty-inbox";
 import { OTHER_TAB_TEXT } from "@/components/inbox/other-tabs";
 import { LocalTime } from "@/components/local-time";
+import { RowCheckbox, ThreadSelection } from "@/components/trash/thread-selection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
@@ -127,76 +129,99 @@ export async function ThreadList({ view }: { view: ThreadListView }) {
   }
 
   const now = new Date();
-  const ownEmails = mailboxes.map((m) => m.emailAddress);
-  return <ThreadRows threads={threads} ownEmails={ownEmails} now={now} />;
+  return <ThreadRows threads={threads} mailboxes={mailboxes} now={now} />;
 }
+
+export type RowMailbox = Pick<
+  MailAccountSummary,
+  "id" | "provider" | "emailAddress" | "grantedScopes"
+>;
 
 export function ThreadRows({
   threads,
-  ownEmails,
+  mailboxes,
   now,
 }: {
   threads: Array<InboxThread | SearchThread>;
-  ownEmails: string[];
+  mailboxes: RowMailbox[];
   now: Date;
 }) {
+  const ownEmails = mailboxes.map((m) => m.emailAddress);
+  const trashableBoxes = new Set(mailboxes.filter((m) => canTrashMailbox(m)).map((m) => m.id));
+  // Gmail mailboxes connected before M8: Trash needs one reconnect (spec M8 §2.1).
+  const reconnectBoxes = new Set(
+    mailboxes.filter((m) => m.provider === "gmail" && !canTrashMailbox(m)).map((m) => m.id),
+  );
+  const trashableIds = threads.filter((t) => trashableBoxes.has(t.mailAccountId)).map((t) => t.id);
+  const reconnectIds = threads.filter((t) => reconnectBoxes.has(t.mailAccountId)).map((t) => t.id);
   return (
-    <ul className="divide-y divide-border">
-      {threads.map((thread) => (
-        <li key={thread.id}>
-          <Link
-            href={`/thread/${thread.id}`}
-            data-unread={thread.isUnread ? "true" : "false"}
-            className="flex flex-col gap-0.5 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-6"
-          >
-            <div className="flex items-baseline gap-3">
-              {thread.isUnread ? (
-                <span
-                  role="img"
-                  className="size-2 shrink-0 rounded-full bg-primary"
-                  aria-label="Unread"
-                />
-              ) : null}
-              <span
-                className={cn(
-                  "min-w-0 flex-1 truncate text-sm",
-                  thread.isUnread && "font-semibold",
-                )}
-              >
-                {formatParticipants(thread.participants, ownEmails)}
-              </span>
-              {thread.category ? <CategoryBadge category={thread.category} /> : null}
-              {"location" in thread ? (
-                <Badge variant="outline">{LOCATION_TEXT[thread.location]}</Badge>
-              ) : null}
-              <LocalTime
-                iso={thread.lastMessageAt.toISOString()}
-                serverText={formatThreadTime(thread.lastMessageAt, now)}
-                className="shrink-0 text-xs text-muted-foreground"
-              />
-            </div>
-            <p
+    <ThreadSelection trashableIds={trashableIds} reconnectIds={reconnectIds}>
+      <ul className="divide-y divide-border">
+        {threads.map((thread) => (
+          <li key={thread.id} className="flex items-stretch">
+            <RowCheckbox threadId={thread.id} label={thread.subject || "(no subject)"} />
+            <Link
+              href={`/thread/${thread.id}`}
+              data-unread={thread.isUnread ? "true" : "false"}
               className={cn(
-                "truncate text-sm",
-                thread.isUnread ? "font-medium" : "text-foreground/90",
+                "flex min-w-0 flex-1 flex-col gap-0.5 py-3 pr-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:pr-6",
+                // Rows without a checkbox (not Gmail) keep the list's usual left padding.
+                trashableBoxes.has(thread.mailAccountId) || reconnectBoxes.has(thread.mailAccountId)
+                  ? "pl-3"
+                  : "pl-4 sm:pl-6",
               )}
             >
-              {thread.subject || "(no subject)"}
-              {thread.messageCount > 1 ? (
-                <span className="ml-1.5 text-xs text-muted-foreground">{thread.messageCount}</span>
-              ) : null}
-            </p>
-            <p className="truncate text-sm text-muted-foreground">{thread.snippet}</p>
-            {thread.reasons?.[0] ? (
-              <p className="truncate text-xs text-muted-foreground">
-                <span className="sr-only">Why: </span>
-                {thread.reasons[0]}
+              <div className="flex items-baseline gap-3">
+                {thread.isUnread ? (
+                  <span
+                    role="img"
+                    className="size-2 shrink-0 rounded-full bg-primary"
+                    aria-label="Unread"
+                  />
+                ) : null}
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 truncate text-sm",
+                    thread.isUnread && "font-semibold",
+                  )}
+                >
+                  {formatParticipants(thread.participants, ownEmails)}
+                </span>
+                {thread.category ? <CategoryBadge category={thread.category} /> : null}
+                {"location" in thread ? (
+                  <Badge variant="outline">{LOCATION_TEXT[thread.location]}</Badge>
+                ) : null}
+                <LocalTime
+                  iso={thread.lastMessageAt.toISOString()}
+                  serverText={formatThreadTime(thread.lastMessageAt, now)}
+                  className="shrink-0 text-xs text-muted-foreground"
+                />
+              </div>
+              <p
+                className={cn(
+                  "truncate text-sm",
+                  thread.isUnread ? "font-medium" : "text-foreground/90",
+                )}
+              >
+                {thread.subject || "(no subject)"}
+                {thread.messageCount > 1 ? (
+                  <span className="ml-1.5 text-xs text-muted-foreground">
+                    {thread.messageCount}
+                  </span>
+                ) : null}
               </p>
-            ) : null}
-          </Link>
-        </li>
-      ))}
-    </ul>
+              <p className="truncate text-sm text-muted-foreground">{thread.snippet}</p>
+              {thread.reasons?.[0] ? (
+                <p className="truncate text-xs text-muted-foreground">
+                  <span className="sr-only">Why: </span>
+                  {thread.reasons[0]}
+                </p>
+              ) : null}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </ThreadSelection>
   );
 }
 

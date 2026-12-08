@@ -16,6 +16,12 @@ export function memoryStore(): LimiterStore & { keys: Map<string, string | numbe
       keys.set(key, next);
       return next;
     },
+    async incrementBy(key, amount) {
+      const current = keys.get(key);
+      const next = (typeof current === "number" ? current : 0) + amount;
+      keys.set(key, next);
+      return next;
+    },
     async removeIfEquals(key, value) {
       if (keys.get(key) !== value) return false;
       keys.delete(key);

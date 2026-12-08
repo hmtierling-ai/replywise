@@ -41,11 +41,7 @@ async function SearchContent({
           description="Replywise searches subjects, senders and previews of synced mail. Try searching all of Gmail below."
         />
       ) : (
-        <ThreadRows
-          threads={results}
-          ownEmails={mailboxes.map((m) => m.emailAddress)}
-          now={new Date()}
-        />
+        <ThreadRows threads={results} mailboxes={mailboxes} now={new Date()} />
       )}
       {searchable && gmail.length > 0 ? <GmailSearch key={q} q={q} mailboxes={gmail} /> : null}
     </>
