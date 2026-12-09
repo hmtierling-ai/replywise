@@ -46,8 +46,10 @@ Two images, one Postgres (≥16), one Redis:
 | web | `docker build -f apps/web/Dockerfile .` | `node apps/web/server.js` (port 3000) |
 | worker | `docker build -f apps/worker/Dockerfile .` | `node apps/worker/dist/index.js` |
 
-Release step before starting new versions: `node apps/worker/dist/migrate.js` (worker image).
-Required env: see `.env.example`. In production `LOCAL_KEKS` is replaced by a KMS key provider (milestone M7b). Set `CLIENT_IP_HEADER` to the header your proxy overwrites with the client IP (confirmed per host in M7b).
+Production runs on Railway: see [docs/deploy/railway.md](docs/deploy/railway.md). Each image runs
+`node /app/db/dist/migrate.mjs` as its pre-deploy step (migrations are serialised by an advisory
+lock). Migrations must be expand-only: old code briefly runs against the new schema and a rollback
+does not revert them. Required env: see `.env.example`; on Railway set `CLIENT_IP_HEADER=x-real-ip`.
 
 ## Connecting mailboxes in development
 

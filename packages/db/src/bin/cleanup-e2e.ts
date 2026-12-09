@@ -1,4 +1,4 @@
-import { cleanupE2eUsers, parseCleanupArgs } from "../cleanup-e2e";
+import { assertLocalDatabase, cleanupE2eUsers, parseCleanupArgs } from "../cleanup-e2e";
 import { createDb } from "../client";
 
 // Dev-only maintenance (spec M7a §6). Dry run by default; --apply deletes. Never prints the URL.
@@ -9,6 +9,7 @@ if (!url) {
 }
 let apply: boolean;
 try {
+  assertLocalDatabase(url);
   ({ apply } = parseCleanupArgs(process.argv.slice(2)));
 } catch (error) {
   console.error(error instanceof Error ? error.message : "cleanup:e2e: invalid arguments");

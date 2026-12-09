@@ -19,7 +19,8 @@ WORKDIR /app
 ENV NODE_ENV=production
 RUN addgroup -S app && adduser -S app -G app
 COPY --from=builder --chown=app:app /app ./
-# dist/*.js resolves ../migrations relative to itself
-COPY --from=builder --chown=app:app /app/packages/db/migrations ./apps/worker/migrations
+# Pre-deploy migration runner (spec M7b §1.3): node /app/db/dist/migrate.mjs
+COPY --from=builder --chown=app:app /app/packages/db/dist/migrate.mjs ./db/dist/migrate.mjs
+COPY --from=builder --chown=app:app /app/packages/db/migrations ./db/migrations
 USER app
 CMD ["node", "apps/worker/dist/index.js"]
