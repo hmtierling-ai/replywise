@@ -105,7 +105,7 @@ Both services write pino JSON to stdout. Read it in Railway's log explorer (open
 After the first deploy:
 
 - [ ] Sign in works
-- [ ] With `ALLOW_SIGNUP=false`, the sign-up page says sign-up is closed
+- [ ] With `ALLOW_SIGNUP=false`, the sign-up page says sign-up is closed and a direct sign-up request is refused (`curl -s -o /dev/null -w '%{http_code}' -X POST https://<your-domain>/api/auth/sign-up/email -H 'content-type: application/json' -d '{"email":"x@example.com","password":"aaaaaaaaaaaa","name":"x"}'` prints a 4xx, not 200)
 - [ ] Connect Gmail works
 - [ ] First sync completes and AI classification runs
 - [ ] A thread summary is produced
