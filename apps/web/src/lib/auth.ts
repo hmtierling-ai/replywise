@@ -9,14 +9,22 @@ import { getDb } from "./db";
 import { getEnv } from "./env";
 import { getLogger } from "./logger";
 import { betterAuthIpHeaders, warnIfSharedLoginBucket } from "./request-context";
+import { signupOptions } from "./signup-options";
 
 function createAuth() {
   const env = getEnv();
   // Once per process: getAuth() caches the instance.
   warnIfSharedLoginBucket(env, getLogger());
+  const signup = signupOptions(env.ALLOW_SIGNUP);
   const google =
     env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
-      ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
+      ? {
+          google: {
+            clientId: env.GOOGLE_CLIENT_ID,
+            clientSecret: env.GOOGLE_CLIENT_SECRET,
+            ...signup,
+          },
+        }
       : {};
 
   return betterAuth({
@@ -31,7 +39,7 @@ function createAuth() {
         verification: verifications,
       },
     }),
-    emailAndPassword: { enabled: true, minPasswordLength: 12, maxPasswordLength: 128 },
+    emailAndPassword: { enabled: true, minPasswordLength: 12, maxPasswordLength: 128, ...signup },
     // Login only: these providers never receive mailbox scopes (spec §5).
     socialProviders: google,
     session: { expiresIn: 60 * 60 * 24 * 14, updateAge: 60 * 60 * 24 },
