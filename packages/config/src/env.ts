@@ -21,6 +21,11 @@ export const webEnvSchema = baseEnvSchema.extend({
   BETTER_AUTH_SECRET: z.string().min(32),
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  /** "false" closes account creation (production, after the owner signed up). Unset = allowed. */
+  ALLOW_SIGNUP: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
   /**
    * Lowercase name of the one header the hosting proxy always overwrites with the client IP
    * (spec M7a §3.2), e.g. x-real-ip. Unset (local dev): no IP is read from request headers.

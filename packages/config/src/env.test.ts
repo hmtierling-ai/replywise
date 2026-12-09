@@ -87,6 +87,27 @@ describe("E2E_FAKE_GMAIL_URL", () => {
   });
 });
 
+describe("ALLOW_SIGNUP", () => {
+  const web = {
+    ...base,
+    APP_URL: "http://localhost:3000",
+    BETTER_AUTH_SECRET: "x".repeat(32),
+  };
+  it("allows sign-up when unset or empty", () => {
+    expect(parseEnv(webEnvSchema, web).ALLOW_SIGNUP).toBe(true);
+    expect(parseEnv(webEnvSchema, { ...web, ALLOW_SIGNUP: "" }).ALLOW_SIGNUP).toBe(true);
+  });
+  it("parses true and false", () => {
+    expect(parseEnv(webEnvSchema, { ...web, ALLOW_SIGNUP: "true" }).ALLOW_SIGNUP).toBe(true);
+    expect(parseEnv(webEnvSchema, { ...web, ALLOW_SIGNUP: "false" }).ALLOW_SIGNUP).toBe(false);
+  });
+  it("rejects any other value", () => {
+    expect(() => parseEnv(webEnvSchema, { ...web, ALLOW_SIGNUP: "yes" })).toThrow(
+      EnvValidationError,
+    );
+  });
+});
+
 describe("CLIENT_IP_HEADER", () => {
   const web = {
     ...base,
