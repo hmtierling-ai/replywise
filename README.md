@@ -49,7 +49,7 @@ Two images, one Postgres (≥16), one Redis:
 Production runs on Railway: see [docs/deploy/railway.md](docs/deploy/railway.md). Each image runs
 `node /app/db/dist/migrate.mjs` as its pre-deploy step (migrations are serialised by an advisory
 lock). Migrations must be expand-only: old code briefly runs against the new schema and a rollback
-does not revert them. Required env: see `.env.example`; on Railway set `CLIENT_IP_HEADER=x-real-ip`.
+does not revert them. Required env: see `.env.example`; on Railway set `CLIENT_IP_HEADER=x-real-ip`, and `ALLOW_SIGNUP=false` once you have signed up.
 
 ## Connecting mailboxes in development
 

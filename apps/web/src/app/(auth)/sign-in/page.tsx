@@ -1,6 +1,6 @@
 import { Suspense } from "react";
+import { SignInGate } from "@/components/auth/auth-gates";
 import { RedirectIfSignedIn } from "@/components/auth/redirect-if-signed-in";
-import { SignInForm } from "@/components/auth/sign-in-form";
 
 export const metadata = { title: "Sign in" };
 
@@ -10,7 +10,9 @@ export default function SignInPage() {
       <Suspense fallback={null}>
         <RedirectIfSignedIn />
       </Suspense>
-      <SignInForm />
+      <Suspense fallback={null}>
+        <SignInGate />
+      </Suspense>
     </>
   );
 }

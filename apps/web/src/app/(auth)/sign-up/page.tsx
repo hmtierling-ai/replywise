@@ -1,6 +1,6 @@
 import { Suspense } from "react";
+import { SignUpGate } from "@/components/auth/auth-gates";
 import { RedirectIfSignedIn } from "@/components/auth/redirect-if-signed-in";
-import { SignUpForm } from "@/components/auth/sign-up-form";
 
 export const metadata = { title: "Create account" };
 
@@ -10,7 +10,9 @@ export default function SignUpPage() {
       <Suspense fallback={null}>
         <RedirectIfSignedIn />
       </Suspense>
-      <SignUpForm />
+      <Suspense fallback={null}>
+        <SignUpGate />
+      </Suspense>
     </>
   );
 }

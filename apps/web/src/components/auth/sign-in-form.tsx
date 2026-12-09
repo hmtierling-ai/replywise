@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 
-export function SignInForm() {
+export function SignInForm({ allowSignUp }: { allowSignUp: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -71,15 +71,17 @@ export function SignInForm() {
           <Button type="submit" className="w-full" disabled={pending}>
             {pending ? "Signing in…" : "Sign in"}
           </Button>
-          <p className="text-sm text-muted-foreground">
-            New to Replywise?{" "}
-            <Link
-              href="/sign-up"
-              className="font-medium text-foreground underline-offset-4 hover:underline"
-            >
-              Create an account
-            </Link>
-          </p>
+          {allowSignUp ? (
+            <p className="text-sm text-muted-foreground">
+              New to Replywise?{" "}
+              <Link
+                href="/sign-up"
+                className="font-medium text-foreground underline-offset-4 hover:underline"
+              >
+                Create an account
+              </Link>
+            </p>
+          ) : null}
         </CardFooter>
       </form>
     </Card>

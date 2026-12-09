@@ -31,7 +31,7 @@ You do these steps in your own accounts.
 
 ## Variables
 
-Set these on both services unless noted (`APP_URL`, `BETTER_AUTH_SECRET` and `CLIENT_IP_HEADER` are web only). In Railway, `${{Postgres.DATABASE_URL}}` and `${{Redis.REDIS_URL}}` are references to the database services; the private host is used automatically, and `REDIS_URL` needs no query string (the code connects with `family: 0`, which Railway's private network requires).
+Set these on both services unless noted (`APP_URL`, `BETTER_AUTH_SECRET`, `CLIENT_IP_HEADER` and `ALLOW_SIGNUP` are web only). In Railway, `${{Postgres.DATABASE_URL}}` and `${{Redis.REDIS_URL}}` are references to the database services; the private host is used automatically, and `REDIS_URL` needs no query string (the code connects with `family: 0`, which Railway's private network requires).
 
 | Variable | Value |
 |---|---|
@@ -41,6 +41,7 @@ Set these on both services unless noted (`APP_URL`, `BETTER_AUTH_SECRET` and `CL
 | `BETTER_AUTH_SECRET` | sealed; new value (web) |
 | `APP_URL` | `https://<your-domain>` (web) |
 | `CLIENT_IP_HEADER` | `x-real-ip` (web) |
+| `ALLOW_SIGNUP` | unset at first; `false` after you have signed up (web) |
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` | same OAuth client as development, plus the production redirect URI; secret sealed |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTLOOK_*` | only if used; secrets sealed |
 | `LOG_LEVEL` | `info` |
@@ -67,9 +68,10 @@ Never reuse development values, and never paste a secret into a chat. Losing `LO
 ## First use
 
 1. Open `https://<your-domain>` and sign up.
-2. Connect your Gmail account.
-3. In Settings, add your Anthropic API key.
-4. Wait for the first sync; threads then get classified and summarised.
+2. Set `ALLOW_SIGNUP=false` on `web` and redeploy, so nobody else can create an account.
+3. Connect your Gmail account.
+4. In Settings, add your Anthropic API key.
+5. Wait for the first sync; threads then get classified and summarised.
 
 ## Deploys and rollback
 
@@ -103,6 +105,7 @@ Both services write pino JSON to stdout. Read it in Railway's log explorer (open
 After the first deploy:
 
 - [ ] Sign in works
+- [ ] With `ALLOW_SIGNUP=false`, the sign-up page says sign-up is closed
 - [ ] Connect Gmail works
 - [ ] First sync completes and AI classification runs
 - [ ] A thread summary is produced
