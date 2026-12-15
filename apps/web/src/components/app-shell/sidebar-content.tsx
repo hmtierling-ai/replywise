@@ -24,11 +24,11 @@ export function SidebarContent({
       <Link
         href="/inbox"
         onClick={onNavigate}
-        className="flex items-center gap-2 px-2.5 text-sm font-semibold tracking-tight"
+        className="flex items-center gap-2 px-2.5 text-heading"
       >
         <span
           aria-hidden
-          className="grid size-6 place-items-center rounded-md bg-foreground text-xs font-bold text-background"
+          className="grid size-6 place-items-center rounded-md bg-primary text-label text-primary-foreground"
         >
           R
         </span>

@@ -21,7 +21,7 @@ export function AppShell({
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-12 items-center gap-2 border-b border-border px-3 md:hidden">
           <MobileNav accountSlot={accountSlot} {...countsProp} />
-          <span className="text-sm font-semibold tracking-tight">Replywise</span>
+          <span className="text-heading">Replywise</span>
         </header>
         <main className="flex-1">{children}</main>
       </div>

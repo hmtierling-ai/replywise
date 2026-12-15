@@ -58,16 +58,17 @@ export function NavLinksView({
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors",
-              "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-              active && "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
+              "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-body text-muted-foreground transition-colors",
+              "hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              active &&
+                "relative bg-hover text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-accent",
             )}
           >
             <Icon className="size-4 shrink-0" aria-hidden />
             {item.label}
             {count ? (
               <>
-                <span aria-hidden className="ml-auto text-xs tabular-nums text-muted-foreground">
+                <span aria-hidden className="ml-auto text-label tabular-nums text-muted-foreground">
                   {count > 99 ? "99+" : count}
                 </span>
                 <span className="sr-only">{`, ${count} ${count === 1 ? "thread" : "threads"}`}</span>

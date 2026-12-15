@@ -18,15 +18,13 @@ export async function SignUpGate() {
   return (
     <Panel>
       <PanelHeader
+        eyebrow="Replywise"
         titleAs="h1"
         title="Sign-up is closed"
         description="This Replywise instance is not accepting new accounts."
       />
       <PanelFooter>
-        <Link
-          href="/sign-in"
-          className="text-sm font-medium text-foreground underline-offset-4 hover:underline"
-        >
+        <Link href="/sign-in" className="text-foreground underline-offset-4 hover:underline">
           Sign in
         </Link>
       </PanelFooter>

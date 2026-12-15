@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { FieldError } from "@/components/patterns/field-error";
+import { FormField } from "@/components/patterns/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Panel, PanelBody, PanelFooter, PanelHeader } from "@/components/ui/panel";
 import { authClient } from "@/lib/auth-client";
 
@@ -35,43 +36,47 @@ export function SignInForm({ allowSignUp }: { allowSignUp: boolean }) {
   return (
     <Panel>
       <PanelHeader
+        eyebrow="Replywise"
         titleAs="h1"
         title="Welcome back"
         description="Sign in to your Replywise account."
       />
       <form onSubmit={handleSubmit}>
         <PanelBody className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="email">Email</Label>
-            <Input id="email" name="email" type="email" autoComplete="email" required />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-          </div>
-          {error ? (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          ) : null}
+          <FormField id="email" label="Email">
+            {(describedBy) => (
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                aria-describedby={describedBy}
+              />
+            )}
+          </FormField>
+          <FormField id="password" label="Password">
+            {(describedBy) => (
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                aria-describedby={describedBy}
+              />
+            )}
+          </FormField>
+          <FieldError>{error}</FieldError>
         </PanelBody>
         <PanelFooter className="mt-6 flex flex-col gap-3">
           <Button type="submit" className="w-full" disabled={pending}>
             {pending ? "Signing in…" : "Sign in"}
           </Button>
           {allowSignUp ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-meta text-muted-foreground">
               New to Replywise?{" "}
-              <Link
-                href="/sign-up"
-                className="font-medium text-foreground underline-offset-4 hover:underline"
-              >
+              <Link href="/sign-up" className="text-foreground underline-offset-4 hover:underline">
                 Create an account
               </Link>
             </p>
