@@ -3,6 +3,7 @@ import { findPlaceholders } from "@replywise/core";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { scheduleSendAction } from "@/app/(app)/thread/[id]/send-actions";
+import { FieldError } from "@/components/patterns/field-error";
 import { useLivePlaceholders } from "@/components/thread/placeholder-scope";
 import {
   AlertDialog,
@@ -77,7 +78,7 @@ export function SendControls({
         </Button>
       </AlertDialogTrigger>
       {left.length > 0 ? (
-        <span id={blockId} className="text-xs text-amber-700 dark:text-amber-400">
+        <span id={blockId} className="text-meta text-accent-foreground">
           {fillBeforeSendingText(left)}
         </span>
       ) : null}
@@ -90,31 +91,23 @@ export function SendControls({
           </AlertDialogDescription>
         </AlertDialogHeader>
         {dirty ? (
-          <p role="alert" className="text-sm text-destructive">
-            You have unsaved edits. Click "Save edits" first, then send.
-          </p>
+          <FieldError>You have unsaved edits. Click "Save edits" first, then send.</FieldError>
         ) : savedLeft.length > 0 ? (
-          <p role="alert" className="text-sm text-destructive">
-            {fillBeforeSendingText(savedLeft)}
-          </p>
+          <FieldError>{fillBeforeSendingText(savedLeft)}</FieldError>
         ) : (
-          <div className="flex flex-col gap-2 text-sm">
+          <div className="flex flex-col gap-2 text-body">
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
               <dt className="text-muted-foreground">To</dt>
               <dd className="break-all">{to}</dd>
               <dt className="text-muted-foreground">Subject</dt>
               <dd>{subject}</dd>
             </dl>
-            <p className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted/30 px-3 py-2">
+            <p className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-surface px-3 py-2">
               {preview}
             </p>
           </div>
         )}
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
+        <FieldError>{error}</FieldError>
         <AlertDialogFooter>
           <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
           {dirty || savedLeft.length > 0 ? null : (

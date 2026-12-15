@@ -38,15 +38,6 @@ const PENDING = new Set<string>([
   "components/mailboxes/mailbox-list.tsx",
   "components/settings/ai-settings.tsx",
   "components/settings/writing-settings.tsx",
-  "components/thread/ai-limit-alert.tsx",
-  "components/thread/generate-form.tsx",
-  "components/thread/insight-panel.tsx",
-  "components/thread/placeholder-editor.tsx",
-  "components/thread/reply-composer.tsx",
-  "components/thread/send-controls.tsx",
-  "components/thread/send-countdown.tsx",
-  "components/thread/summary-panel.tsx",
-  "components/thread/thread-view.tsx",
 ]);
 
 function screens(): string[] {

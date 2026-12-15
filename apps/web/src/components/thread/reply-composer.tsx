@@ -7,6 +7,8 @@ import {
 } from "@/app/(app)/thread/[id]/actions";
 import { editFailedSendAction } from "@/app/(app)/thread/[id]/send-actions";
 import { LocalTime } from "@/components/local-time";
+import { Eyebrow } from "@/components/patterns/eyebrow";
+import { FieldError } from "@/components/patterns/field-error";
 import { GenerateForm } from "@/components/thread/generate-form";
 import { PlaceholderEditor } from "@/components/thread/placeholder-editor";
 import { PlaceholderScope } from "@/components/thread/placeholder-scope";
@@ -63,7 +65,7 @@ function DiscardForm({ draftId, threadId }: { draftId: string; threadId: string 
 
 function ReadOnlyBody({ body }: { body: string | null }) {
   return (
-    <p className="w-full whitespace-pre-wrap rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm">
+    <p className="w-full whitespace-pre-wrap rounded-lg border border-border bg-surface px-3 py-2 text-body">
       {body ?? ""}
     </p>
   );
@@ -86,20 +88,20 @@ function SendStateItem({
         <SendCountdown draftId={draft.id} sendAt={draft.sendAt.toISOString()} />
       ) : null}
       {draft.status === "sending" || (draft.status === "scheduled" && !draft.sendAt) ? (
-        <p role="status" className="text-sm font-medium">
+        <p role="status" className="text-heading">
           Sending…
         </p>
       ) : null}
       {draft.status === "sent" ? (
-        <p className="flex flex-wrap items-center gap-x-3 text-sm">
-          <span role="status" className="font-medium">
+        <p className="flex flex-wrap items-center gap-x-3 text-body">
+          <span role="status" className="text-heading">
             Sent ✓
           </span>
           {draft.sentAt ? (
             <LocalTime
               iso={draft.sentAt.toISOString()}
               serverText={formatThreadTime(draft.sentAt, now)}
-              className="text-xs text-muted-foreground"
+              className="text-meta text-muted-foreground"
             />
           ) : null}
           {gmailThreadHref ? (
@@ -122,9 +124,7 @@ function FailedSendItem({ draft, threadId }: { draft: DraftView; threadId: strin
   return (
     <div className="flex flex-col items-start gap-2">
       <ReadOnlyBody body={draft.body} />
-      <p role="alert" className="text-sm text-destructive">
-        {sendFailure(draft.error)}
-      </p>
+      <FieldError>{sendFailure(draft.error)}</FieldError>
       <div className="flex flex-wrap items-center gap-2">
         <form action={editFailedSendAction}>
           <input type="hidden" name="draftId" value={draft.id} />
@@ -163,7 +163,7 @@ function DraftItem({
   if (draft.status === "pending" && !draft.stuck) {
     return (
       <div className="flex flex-col items-start gap-2">
-        <p role="status" className="text-sm font-medium">
+        <p role="status" className="text-heading">
           Writing a reply…
         </p>
         <DiscardForm draftId={draft.id} threadId={threadId} />
@@ -178,9 +178,7 @@ function DraftItem({
         : generationError(draft.error ?? "internal");
     return (
       <div className="flex flex-col items-start gap-2">
-        <p role="alert" className="text-sm text-destructive">
-          {message}
-        </p>
+        <FieldError>{message}</FieldError>
         <DiscardForm draftId={draft.id} threadId={threadId} />
       </div>
     );
@@ -243,16 +241,12 @@ function DraftItem({
             Discard
           </Button>
         </div>
-        {draft.error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {generationError(draft.error ?? "internal")}
-          </p>
-        ) : null}
-        <p className="text-xs text-muted-foreground">
+        {draft.error ? <FieldError>{generationError(draft.error ?? "internal")}</FieldError> : null}
+        <p className="text-meta text-muted-foreground">
           Your signature is added when saving or sending. "Send…" asks you to confirm and gives you
           10 seconds to undo; nothing is ever sent automatically.
         </p>
-        <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-x-3 text-meta text-muted-foreground">
           {draft.saving ? (
             <span role="status">Saving to Gmail…</span>
           ) : draft.savedAt ? (
@@ -299,7 +293,9 @@ export function ReplyComposer({
   const sendRunning = drafts.some((d) => d.status === "scheduled" || d.status === "sending");
   return (
     <section aria-label="Reply" className="mt-6 rounded-lg border border-border px-4 py-3">
-      <h2 className="mb-2 text-sm font-semibold">Reply</h2>
+      <Eyebrow as="h2" className="mb-2">
+        Reply
+      </Eyebrow>
       {hasValidKey ? (
         sendRunning ? null : (
           <GenerateForm
@@ -309,7 +305,7 @@ export function ReplyComposer({
           />
         )
       ) : (
-        <Link href="/settings/ai" className="text-sm underline underline-offset-4">
+        <Link href="/settings/ai" className="text-body underline underline-offset-4">
           Add your Anthropic key to write replies
         </Link>
       )}
@@ -318,7 +314,7 @@ export function ReplyComposer({
           {drafts.map((draft, index) => (
             <li key={draft.id}>
               <details open={index === 0} className="group">
-                <summary className="cursor-pointer text-xs text-muted-foreground">
+                <summary className="cursor-pointer text-label text-muted-foreground">
                   {index === 0 ? "Latest draft" : "Earlier draft"}
                 </summary>
                 <div className="mt-2">

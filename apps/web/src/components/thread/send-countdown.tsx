@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { undoSendAction } from "@/app/(app)/thread/[id]/send-actions";
+import { FieldError } from "@/components/patterns/field-error";
 import { Button } from "@/components/ui/button";
 import { sendActionError } from "@/lib/draft-messages";
 
@@ -23,7 +24,7 @@ export function SendCountdown({ draftId, sendAt }: { draftId: string; sendAt: st
     left === null ? "Sending in a few seconds…" : left > 0 ? `Sending in ${left} s…` : "Sending…";
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <p role="status" className="text-sm font-medium">
+      <p role="status" className="text-label tabular-nums">
         {text}
       </p>
       <Button
@@ -41,11 +42,7 @@ export function SendCountdown({ draftId, sendAt }: { draftId: string; sendAt: st
       >
         Undo
       </Button>
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
+      <FieldError>{error}</FieldError>
     </div>
   );
 }

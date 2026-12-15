@@ -42,10 +42,7 @@ export function PlaceholderEditor({
         >
           {splitPlaceholders(text).map((part) =>
             part.placeholder ? (
-              <mark
-                key={part.start}
-                className="rounded-sm bg-amber-200 text-transparent dark:bg-amber-500/40"
-              >
+              <mark key={part.start} className="rounded-sm bg-highlight text-transparent">
                 {part.text}
               </mark>
             ) : (
@@ -70,7 +67,7 @@ export function PlaceholderEditor({
         />
       </div>
       {found.length > 0 ? (
-        <p id={hintId} className="text-xs text-amber-700 dark:text-amber-400">
+        <p id={hintId} className="text-meta text-accent-foreground">
           {fieldsToFillText(found)}
         </p>
       ) : null}

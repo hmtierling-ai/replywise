@@ -26,14 +26,14 @@ export function GenerateForm({
     <form action={formAction} className="flex flex-col gap-2">
       <input type="hidden" name="threadId" value={threadId} />
       <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="reply-tone" className="text-sm text-muted-foreground">
+        <label htmlFor="reply-tone" className="text-meta text-muted-foreground">
           Tone
         </label>
         <select
           id="reply-tone"
           name="tone"
           defaultValue={defaultTone}
-          className="h-8 rounded-lg border border-border bg-background px-2 text-sm"
+          className="h-8 rounded-lg border border-border bg-background px-2 text-body"
         >
           {REPLY_TONES.map((tone) => (
             <option key={tone} value={tone}>
