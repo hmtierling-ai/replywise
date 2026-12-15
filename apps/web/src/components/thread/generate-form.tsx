@@ -30,12 +30,7 @@ export function GenerateForm({
         <label htmlFor="reply-tone" className="text-meta text-muted-foreground">
           Tone
         </label>
-        <select
-          id="reply-tone"
-          name="tone"
-          defaultValue={defaultTone}
-          className={INPUT_BOX}
-        >
+        <select id="reply-tone" name="tone" defaultValue={defaultTone} className={INPUT_BOX}>
           {REPLY_TONES.map((tone) => (
             <option key={tone} value={tone}>
               {REPLY_TONE_META[tone].label}

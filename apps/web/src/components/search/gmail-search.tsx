@@ -93,7 +93,7 @@ function MailboxSearch({
             >
               <div className="min-w-0">
                 <p className="truncate text-body font-medium">{hit.subject || "(no subject)"}</p>
-                <p className="truncate text-label text-muted-foreground">
+                <p className="truncate text-meta text-muted-foreground">
                   {hit.from} · {new Date(hit.date).toLocaleDateString()}
                 </p>
                 <p className="truncate text-meta text-muted-foreground">{hit.snippet}</p>

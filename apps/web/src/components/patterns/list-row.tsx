@@ -1,6 +1,11 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
+/** Frame colors of a row: inverted when open, hover tint otherwise. Used by the real row link and the showcase. */
+export function listRowFrameClass({ open }: { open: boolean }): string {
+  return open ? "bg-primary text-primary-foreground" : "hover:bg-hover";
+}
+
 /** Content of a thread row (spec M10 §2.2): default, unread, open (inverted) states. */
 export function ListRow({
   open,
@@ -55,7 +60,7 @@ export function ListRow({
       </div>
       <p className={cn("truncate text-body", unread && "font-medium")}>
         {subject}
-        {count && count > 1 ? (
+        {count !== undefined && count > 1 ? (
           <span className={cn("ml-1.5 text-label", secondary)}>{count}</span>
         ) : null}
       </p>

@@ -101,10 +101,7 @@ export async function MailboxList() {
                 ) : null}
                 {account.provider === "gmail" ? (
                   <div className="basis-full pl-7">
-                    <form
-                      action={setAutoDraftAction}
-                      className="flex items-center gap-2 text-label"
-                    >
+                    <form action={setAutoDraftAction} className="flex items-center gap-2 text-meta">
                       <input type="hidden" name="mailAccountId" value={account.id} />
                       <input
                         type="checkbox"

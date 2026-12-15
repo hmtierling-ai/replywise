@@ -36,7 +36,6 @@ export function SignInForm({ allowSignUp }: { allowSignUp: boolean }) {
   return (
     <Panel>
       <PanelHeader
-        eyebrow="Replywise"
         titleAs="h1"
         title="Welcome back"
         description="Sign in to your Replywise account."

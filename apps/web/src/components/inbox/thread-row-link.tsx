@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
+import { listRowFrameClass } from "@/components/patterns/list-row";
 import { OPEN_PARAM, openHref } from "@/lib/reading-pane";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +27,7 @@ export function ThreadRowLink({
       href={openHref(pathname, params.toString(), threadId)}
       data-unread={unread ? "true" : "false"}
       aria-current={active ? "true" : undefined}
-      className={cn(className, active ? "bg-primary text-primary-foreground" : "hover:bg-hover")}
+      className={cn(className, listRowFrameClass({ open: active }))}
     >
       {children(active)}
     </Link>

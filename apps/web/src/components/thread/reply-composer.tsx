@@ -15,6 +15,7 @@ import { PlaceholderScope } from "@/components/thread/placeholder-scope";
 import { SendControls } from "@/components/thread/send-controls";
 import { SendCountdown } from "@/components/thread/send-countdown";
 import { Button } from "@/components/ui/button";
+import { Panel, PanelBody } from "@/components/ui/panel";
 import { generationError, sendFailure } from "@/lib/draft-messages";
 import { formatThreadTime } from "@/lib/inbox-format";
 
@@ -292,45 +293,49 @@ export function ReplyComposer({
 }) {
   const sendRunning = drafts.some((d) => d.status === "scheduled" || d.status === "sending");
   return (
-    <section aria-label="Reply" className="mt-6 rounded-lg border border-border px-4 py-3">
-      <Eyebrow as="h2" className="mb-2">
-        Reply
-      </Eyebrow>
-      {hasValidKey ? (
-        sendRunning ? null : (
-          <GenerateForm
-            threadId={threadId}
-            defaultTone={defaultTone}
-            regenerate={drafts.length > 0}
-          />
-        )
-      ) : (
-        <Link href="/settings/ai" className="text-body underline underline-offset-4">
-          Add your Anthropic key to write replies
-        </Link>
-      )}
-      {drafts.length > 0 ? (
-        <ol className="mt-4 flex flex-col gap-3">
-          {drafts.map((draft, index) => (
-            <li key={draft.id}>
-              <details open={index === 0} className="group">
-                <summary className="cursor-pointer text-label text-muted-foreground">
-                  {index === 0 ? "Latest draft" : "Earlier draft"}
-                </summary>
-                <div className="mt-2">
-                  <DraftItem
-                    draft={draft}
-                    threadId={threadId}
-                    mailboxEmail={mailboxEmail}
-                    gmailThreadHref={gmailThreadHref}
-                    now={now}
-                  />
-                </div>
-              </details>
-            </li>
-          ))}
-        </ol>
-      ) : null}
+    <section aria-label="Reply" className="mt-6">
+      <Panel>
+        <PanelBody>
+          <Eyebrow as="h2" className="mb-2">
+            Reply
+          </Eyebrow>
+          {hasValidKey ? (
+            sendRunning ? null : (
+              <GenerateForm
+                threadId={threadId}
+                defaultTone={defaultTone}
+                regenerate={drafts.length > 0}
+              />
+            )
+          ) : (
+            <Link href="/settings/ai" className="text-body underline underline-offset-4">
+              Add your Anthropic key to write replies
+            </Link>
+          )}
+          {drafts.length > 0 ? (
+            <ol className="mt-4 flex flex-col gap-3">
+              {drafts.map((draft, index) => (
+                <li key={draft.id}>
+                  <details open={index === 0} className="group">
+                    <summary className="cursor-pointer text-label text-muted-foreground">
+                      {index === 0 ? "Latest draft" : "Earlier draft"}
+                    </summary>
+                    <div className="mt-2">
+                      <DraftItem
+                        draft={draft}
+                        threadId={threadId}
+                        mailboxEmail={mailboxEmail}
+                        gmailThreadHref={gmailThreadHref}
+                        now={now}
+                      />
+                    </div>
+                  </details>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+        </PanelBody>
+      </Panel>
     </section>
   );
 }

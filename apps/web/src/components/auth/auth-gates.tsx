@@ -18,7 +18,6 @@ export async function SignUpGate() {
   return (
     <Panel>
       <PanelHeader
-        eyebrow="Replywise"
         titleAs="h1"
         title="Sign-up is closed"
         description="This Replywise instance is not accepting new accounts."

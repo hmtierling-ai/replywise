@@ -70,7 +70,7 @@ export function DeleteThreadButton({
         <Link
           id="trash-reconnect-hint"
           href="/settings/mailboxes"
-          className="text-label text-muted-foreground underline underline-offset-4"
+          className="text-meta text-muted-foreground underline underline-offset-4"
         >
           {RECONNECT_TO_DELETE}
         </Link>

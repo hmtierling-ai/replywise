@@ -153,7 +153,7 @@ export function ThreadSelection({
             <Link
               id={HINT_ID}
               href="/settings/mailboxes"
-              className="text-label text-muted-foreground underline underline-offset-4"
+              className="text-meta text-muted-foreground underline underline-offset-4"
             >
               {RECONNECT_TO_DELETE}
             </Link>

@@ -37,7 +37,6 @@ export function SignUpForm() {
   return (
     <Panel>
       <PanelHeader
-        eyebrow="Replywise"
         titleAs="h1"
         title="Create your account"
         description="Replywise drafts replies. It never sends email without your confirmation."

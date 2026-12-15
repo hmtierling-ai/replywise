@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Chip } from "@/components/ui/chip";
-import { ListRow } from "./list-row";
+import { ListRow, listRowFrameClass } from "./list-row";
 
 const base = { sender: "Júlia", subject: "Project update", time: "20:15", snippet: "Hi team" };
 
@@ -33,5 +33,12 @@ describe("ListRow", () => {
     unmount();
     render(<ListRow open={false} unread={false} {...base} chips={chip} />);
     expect(screen.getByText("Informational").parentElement?.className).not.toContain("data-slot");
+  });
+});
+
+describe("listRowFrameClass", () => {
+  it("inverts when open and tints on hover otherwise", () => {
+    expect(listRowFrameClass({ open: true })).toBe("bg-primary text-primary-foreground");
+    expect(listRowFrameClass({ open: false })).toBe("hover:bg-hover");
   });
 });

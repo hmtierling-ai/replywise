@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/patterns/empty-state";
 import { Eyebrow } from "@/components/patterns/eyebrow";
-import { ListRow } from "@/components/patterns/list-row";
+import { ListRow, listRowFrameClass } from "@/components/patterns/list-row";
 import { Notice } from "@/components/patterns/notice";
 import { SectionHeader } from "@/components/patterns/section-header";
 import { Button } from "@/components/ui/button";
@@ -76,14 +76,13 @@ export function ComponentsShowcase() {
 }
 
 const ROW_STATES = [
-  { name: "default", unread: false, open: false, wrapper: "" },
-  { name: "unread", unread: true, open: false, wrapper: "" },
-  { name: "open", unread: false, open: true, wrapper: "bg-primary text-primary-foreground" },
+  { name: "default", unread: false, open: false },
+  { name: "unread", unread: true, open: false },
+  { name: "open", unread: false, open: true },
   {
     name: "unread + open",
     unread: true,
     open: true,
-    wrapper: "bg-primary text-primary-foreground",
   },
 ] as const;
 
@@ -117,7 +116,9 @@ export function PatternsShowcase() {
       <Group title="ListRow">
         {ROW_STATES.map((state) => (
           <ul key={state.name} className="divide-y divide-border">
-            <li className={`${state.wrapper} flex flex-col gap-0.5 px-4 py-3`}>
+            <li
+              className={`${listRowFrameClass({ open: state.open })} flex flex-col gap-0.5 px-4 py-3`}
+            >
               <ListRow
                 open={state.open}
                 unread={state.unread}

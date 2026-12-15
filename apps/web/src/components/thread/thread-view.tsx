@@ -5,6 +5,7 @@ import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { PaneBackLink } from "@/components/inbox/pane-back-link";
 import { LocalTime } from "@/components/local-time";
+import { Notice } from "@/components/patterns/notice";
 import { InsightPanel } from "@/components/thread/insight-panel";
 import { PendingRefresher } from "@/components/thread/pending-refresher";
 import { type DraftView, ReplyComposer } from "@/components/thread/reply-composer";
@@ -85,12 +86,9 @@ export function ThreadView({
       />
       <PendingRefresher active={pending} />
       {view.bodiesUnavailable ? (
-        <p
-          role="status"
-          className="mt-4 rounded-md border border-border bg-surface px-3 py-2 text-body"
-        >
+        <Notice tone="info" className="mt-4">
           Some message bodies could not be loaded right now. Showing previews instead.
-        </p>
+        </Notice>
       ) : null}
       <ol className="mt-6 flex flex-col gap-4">
         {view.messages.map((message) => (
