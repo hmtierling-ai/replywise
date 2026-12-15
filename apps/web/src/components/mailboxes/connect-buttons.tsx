@@ -22,7 +22,7 @@ export function ConnectButtons({ configured }: { configured: MailProviderId[] })
               Connect {PROVIDER_LABEL[provider]}
             </Button>
             {enabled ? null : (
-              <p id={hintId} className="max-w-xs text-xs text-muted-foreground">
+              <p id={hintId} className="max-w-xs text-meta text-muted-foreground">
                 {notConfiguredText(provider)}
               </p>
             )}

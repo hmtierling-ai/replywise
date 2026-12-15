@@ -29,16 +29,7 @@ const RULES: { pattern: RegExp; fix: string }[] = [
 const ALLOWED: Record<string, string> = {};
 
 /** Not migrated yet (Tasks 6–10 remove entries; Task 11 deletes this set). */
-const PENDING = new Set<string>([
-  "app/(app)/settings/ai/page.tsx",
-  "app/(app)/settings/mailboxes/page.tsx",
-  "app/(app)/settings/page.tsx",
-  "components/mailboxes/connect-buttons.tsx",
-  "components/mailboxes/flash.tsx",
-  "components/mailboxes/mailbox-list.tsx",
-  "components/settings/ai-settings.tsx",
-  "components/settings/writing-settings.tsx",
-]);
+const PENDING = new Set<string>([]);
 
 function screens(): string[] {
   return (readdirSync(SRC, { recursive: true }) as string[])

@@ -12,10 +12,11 @@ import {
   setClassificationModelAction,
   setPrioritizationAction,
 } from "@/app/(app)/settings/ai/actions";
+import { FormField } from "@/components/patterns/form-field";
+import { SectionHeader } from "@/components/patterns/section-header";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { WritingSettings } from "./writing-settings";
@@ -62,14 +63,12 @@ export async function AiSettings() {
   return (
     <div className="mt-8 flex flex-col gap-8">
       <section aria-labelledby="ai-priority-heading" className="flex flex-col gap-3">
-        <h2 id="ai-priority-heading" className="text-sm font-medium">
-          Priority
-        </h2>
+        <SectionHeader id="ai-priority-heading" title="Priority" />
         <form action={setPrioritizationAction} className="flex flex-col gap-3">
           <fieldset className="flex flex-col gap-2">
             <legend className="sr-only">Priority</legend>
             {PRIORITY_OPTIONS.map((option) => (
-              <label key={option.value} className="flex items-start gap-2 text-sm">
+              <label key={option.value} className="flex items-start gap-2 text-body">
                 <input
                   type="radio"
                   name="prioritization"
@@ -79,7 +78,9 @@ export async function AiSettings() {
                 />
                 <span>
                   <span className="font-medium">{option.label}</span>
-                  <span className="block text-muted-foreground">{option.description}</span>
+                  <span className="block text-meta text-muted-foreground">
+                    {option.description}
+                  </span>
                 </span>
               </label>
             ))}
@@ -95,11 +96,9 @@ export async function AiSettings() {
         aria-labelledby="ai-key-heading"
         className="flex flex-col gap-3 border-t border-border pt-6"
       >
-        <h2 id="ai-key-heading" className="text-sm font-medium">
-          Anthropic API key
-        </h2>
+        <SectionHeader id="ai-key-heading" title="Anthropic API key" />
         {credential ? (
-          <div className="flex flex-wrap items-center gap-3 text-sm">
+          <div className="flex flex-wrap items-center gap-3 text-body">
             <span className="font-mono">••••{credential.keyHint}</span>
             <Chip variant={STATUS[credential.status].variant}>
               {STATUS[credential.status].label}
@@ -111,22 +110,26 @@ export async function AiSettings() {
             </form>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-meta text-muted-foreground">
             No key yet. Replywise uses your own key; it is encrypted and never shown again.
           </p>
         )}
         <form action={saveAiKeyAction} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-          <div className="flex flex-1 flex-col gap-1.5">
-            <Label htmlFor="apiKey">{credential ? "Replace key" : "API key"}</Label>
-            <Input
-              id="apiKey"
-              name="apiKey"
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="sk-ant-…"
-              required
-            />
+          <div className="flex-1">
+            <FormField id="apiKey" label={credential ? "Replace key" : "API key"}>
+              {(describedBy) => (
+                <Input
+                  id="apiKey"
+                  name="apiKey"
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="sk-ant-…"
+                  required
+                  aria-describedby={describedBy}
+                />
+              )}
+            </FormField>
           </div>
           <Button type="submit">Save key</Button>
         </form>
@@ -136,14 +139,12 @@ export async function AiSettings() {
         aria-labelledby="ai-model-heading"
         className="flex flex-col gap-3 border-t border-border pt-6"
       >
-        <h2 id="ai-model-heading" className="text-sm font-medium">
-          Classification model
-        </h2>
+        <SectionHeader id="ai-model-heading" title="Classification model" />
         <form action={setClassificationModelAction} className="flex flex-col gap-3">
           <fieldset className="flex flex-col gap-2">
             <legend className="sr-only">Classification model</legend>
             {CLASSIFICATION_MODELS.map((option) => (
-              <label key={option.id} className="flex items-start gap-2 text-sm">
+              <label key={option.id} className="flex items-start gap-2 text-body">
                 <input
                   type="radio"
                   name="model"
@@ -153,7 +154,9 @@ export async function AiSettings() {
                 />
                 <span>
                   <span className="font-medium">{option.label}</span>
-                  <span className="block text-muted-foreground">{option.description}</span>
+                  <span className="block text-meta text-muted-foreground">
+                    {option.description}
+                  </span>
                 </span>
               </label>
             ))}
@@ -172,14 +175,12 @@ export async function AiSettings() {
         aria-labelledby="ai-usage-heading"
         className="flex flex-col gap-3 border-t border-border pt-6"
       >
-        <h2 id="ai-usage-heading" className="text-sm font-medium">
-          Usage, last 30 days
-        </h2>
+        <SectionHeader id="ai-usage-heading" title="Usage, last 30 days" />
         {usage.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No AI calls yet.</p>
+          <p className="text-meta text-muted-foreground">No AI calls yet.</p>
         ) : (
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs text-muted-foreground">
+          <table className="w-full text-left text-body">
+            <thead className="text-label text-muted-foreground">
               <tr>
                 <th className="py-1 font-medium">Task</th>
                 <th className="py-1 font-medium">Model</th>
@@ -195,12 +196,12 @@ export async function AiSettings() {
                   <tr key={`${row.task}-${row.model}`} className="border-t border-border">
                     <td className="py-1.5 capitalize">{row.task}</td>
                     <td className="py-1.5">{row.model}</td>
-                    <td className="py-1.5 text-right tabular-nums">{row.calls}</td>
-                    <td className="py-1.5 text-right tabular-nums">
+                    <td className="py-1.5 text-right text-label tabular-nums">{row.calls}</td>
+                    <td className="py-1.5 text-right text-label tabular-nums">
                       {row.inputTokens.toLocaleString("en-US")} /{" "}
                       {row.outputTokens.toLocaleString("en-US")}
                     </td>
-                    <td className="py-1.5 text-right tabular-nums">
+                    <td className="py-1.5 text-right text-label tabular-nums">
                       {cost === null ? "—" : usd(cost)}
                     </td>
                   </tr>
@@ -209,7 +210,7 @@ export async function AiSettings() {
             </tbody>
           </table>
         )}
-        <p className="text-xs text-muted-foreground">
+        <p className="text-meta text-muted-foreground">
           Estimates use list prices; your Anthropic bill is authoritative.
         </p>
       </section>

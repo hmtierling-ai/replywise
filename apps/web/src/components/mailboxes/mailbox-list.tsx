@@ -34,7 +34,7 @@ export async function MailboxList() {
   return (
     <div className="mt-8 flex flex-col gap-6">
       {accounts.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No mailboxes connected yet.</p>
+        <p className="text-meta text-muted-foreground">No mailboxes connected yet.</p>
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border">
           {accounts.map((account) => {
@@ -49,8 +49,8 @@ export async function MailboxList() {
               <li key={account.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <Mail className="size-4 text-muted-foreground" aria-hidden />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{account.emailAddress}</p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="truncate text-heading">{account.emailAddress}</p>
+                  <p className="text-meta text-muted-foreground">
                     {PROVIDER_LABEL[account.provider]} · {formatSyncStatus(account, now)}
                   </p>
                 </div>
@@ -86,17 +86,14 @@ export async function MailboxList() {
                 ) : null}
                 <DisconnectButton mailAccountId={account.id} email={account.emailAddress} />
                 {account.status === "needs_reauth" ? (
-                  <p
-                    id={`reauth-${account.id}`}
-                    className="basis-full pl-7 text-xs text-destructive"
-                  >
+                  <p id={`reauth-${account.id}`} className="basis-full pl-7 text-meta text-danger">
                     {reauthExplanation(account.provider, configured.includes(account.provider))}
                   </p>
                 ) : null}
                 {needsTrashScope ? (
                   <p
                     id={`trash-scope-${account.id}`}
-                    className="basis-full pl-7 text-xs text-muted-foreground"
+                    className="basis-full pl-7 text-meta text-muted-foreground"
                   >
                     {RECONNECT_TO_DELETE}: Replywise now asks Google for permission to move
                     conversations to Trash (never to delete them permanently).
@@ -104,7 +101,10 @@ export async function MailboxList() {
                 ) : null}
                 {account.provider === "gmail" ? (
                   <div className="basis-full pl-7">
-                    <form action={setAutoDraftAction} className="flex items-center gap-2 text-xs">
+                    <form
+                      action={setAutoDraftAction}
+                      className="flex items-center gap-2 text-label"
+                    >
                       <input type="hidden" name="mailAccountId" value={account.id} />
                       <input
                         type="checkbox"
@@ -128,7 +128,7 @@ export async function MailboxList() {
                     </form>
                     <p
                       id={`auto-hint-${account.id}`}
-                      className="mt-1 text-xs text-muted-foreground"
+                      className="mt-1 text-meta text-muted-foreground"
                     >
                       Writes a draft with your key for Needs Reply mail from the last 7 days,
                       including when classification first runs. It stays in Replywise until you save
