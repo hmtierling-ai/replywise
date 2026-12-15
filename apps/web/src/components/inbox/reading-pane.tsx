@@ -24,7 +24,7 @@ export function ReadingPane({
 }) {
   return (
     <ReadingPaneProvider>
-      <div className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(20rem,2fr)_3fr]">
+      <div className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(20rem,2fr)_3fr] lg:grid-rows-[minmax(0,1fr)]">
         <section
           aria-label="Threads"
           className={cn(
