@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { Chip } from "@/components/ui/chip";
 import { ListRow } from "./list-row";
 
 const base = { sender: "Júlia", subject: "Project update", time: "20:15", snippet: "Hi team" };
@@ -21,5 +22,16 @@ describe("ListRow", () => {
     expect(screen.getByText("Why:")).toHaveClass("sr-only");
     expect(screen.getByText("3")).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "Unread" })).toBeNull();
+  });
+
+  it("re-colors chips for the inverted surface only when open", () => {
+    const chip = <Chip variant="outline">Informational</Chip>;
+    const { unmount } = render(<ListRow open unread={false} {...base} chips={chip} />);
+    expect(screen.getByText("Informational").parentElement?.className).toContain(
+      "[&_[data-slot=chip]]:text-primary-foreground",
+    );
+    unmount();
+    render(<ListRow open={false} unread={false} {...base} chips={chip} />);
+    expect(screen.getByText("Informational").parentElement?.className).not.toContain("data-slot");
   });
 });

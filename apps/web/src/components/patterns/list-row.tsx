@@ -40,7 +40,17 @@ export function ListRow({
         <span className={cn("min-w-0 flex-1 truncate text-body", unread && "font-medium")}>
           {sender}
         </span>
-        {chips}
+        {chips ? (
+          <span
+            className={cn(
+              "flex items-baseline gap-3",
+              open &&
+                "[&_[data-slot=chip]]:border-primary-foreground/40 [&_[data-slot=chip]]:bg-transparent [&_[data-slot=chip]]:text-primary-foreground",
+            )}
+          >
+            {chips}
+          </span>
+        ) : null}
         <span className={cn("shrink-0 text-label", secondary)}>{time}</span>
       </div>
       <p className={cn("truncate text-body", unread && "font-medium")}>
