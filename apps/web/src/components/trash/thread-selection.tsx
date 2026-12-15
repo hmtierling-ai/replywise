@@ -137,7 +137,7 @@ export function ThreadSelection({
           <Button
             type="button"
             size="sm"
-            variant="outline"
+            variant="secondary"
             disabled={selected.size === 0 || busy}
             aria-describedby={showReconnectHint ? HINT_ID : undefined}
             onClick={() => void deleteSelected()}

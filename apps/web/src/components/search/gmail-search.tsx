@@ -67,7 +67,7 @@ function MailboxSearch({
   return (
     <div className="flex flex-col gap-2">
       <div>
-        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={search}>
+        <Button type="button" size="sm" variant="secondary" disabled={pending} onClick={search}>
           {showEmail ? `Search all of Gmail (${mailbox.emailAddress})` : "Search all of Gmail"}
         </Button>
       </div>

@@ -57,7 +57,7 @@ export function DeleteThreadButton({
     <div className="flex flex-col items-end gap-1">
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         disabled={!canTrash || busy}
         aria-describedby={canTrash ? undefined : "trash-reconnect-hint"}

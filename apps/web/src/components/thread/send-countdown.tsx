@@ -29,7 +29,7 @@ export function SendCountdown({ draftId, sendAt }: { draftId: string; sendAt: st
       <Button
         type="button"
         size="sm"
-        variant="outline"
+        variant="secondary"
         disabled={pending}
         onClick={() =>
           startTransition(async () => {

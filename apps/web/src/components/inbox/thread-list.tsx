@@ -19,8 +19,8 @@ import { ReadingPane } from "@/components/inbox/reading-pane";
 import { ThreadRowLink } from "@/components/inbox/thread-row-link";
 import { LocalTime } from "@/components/local-time";
 import { RowCheckbox, ThreadSelection } from "@/components/trash/thread-selection";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { emptyInboxState, formatParticipants, formatThreadTime } from "@/lib/inbox-format";
@@ -208,7 +208,7 @@ export function ThreadRows({
                 </span>
                 {thread.category ? <CategoryBadge category={thread.category} /> : null}
                 {"location" in thread ? (
-                  <Badge variant="outline">{LOCATION_TEXT[thread.location]}</Badge>
+                  <Chip variant="outline">{LOCATION_TEXT[thread.location]}</Chip>
                 ) : null}
                 <LocalTime
                   iso={thread.lastMessageAt.toISOString()}

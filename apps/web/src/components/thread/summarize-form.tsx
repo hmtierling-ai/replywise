@@ -15,7 +15,7 @@ export function SummarizeForm({ threadId, label }: { threadId: string; label: st
   return (
     <form action={formAction} className="flex flex-col items-start gap-2">
       <input type="hidden" name="threadId" value={threadId} />
-      <Button type="submit" size="sm" variant="outline" disabled={pending}>
+      <Button type="submit" size="sm" variant="secondary" disabled={pending}>
         {label}
       </Button>
       <AiLimitAlert error={state.error} />

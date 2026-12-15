@@ -119,7 +119,7 @@ export async function WritingSettings() {
         </div>
 
         <div>
-          <Button type="submit" variant="outline" size="sm">
+          <Button type="submit" variant="secondary" size="sm">
             Save writing preferences
           </Button>
         </div>

@@ -3,8 +3,8 @@ import { listMailAccounts, type MailAccountSummary } from "@replywise/db";
 import { Mail } from "lucide-react";
 import { connection } from "next/server";
 import { connectMailboxAction, setAutoDraftAction } from "@/app/(app)/settings/mailboxes/actions";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { formatSyncStatus } from "@/lib/inbox-format";
@@ -16,11 +16,11 @@ import { DisconnectButton } from "./disconnect-button";
 
 const STATUS: Record<
   MailAccountSummary["status"],
-  { label: string; variant: "secondary" | "destructive" }
+  { label: string; variant: "neutral" | "danger" }
 > = {
-  active: { label: "Connected", variant: "secondary" },
-  needs_reauth: { label: "Reconnect needed", variant: "destructive" },
-  error: { label: "Error", variant: "destructive" },
+  active: { label: "Connected", variant: "neutral" },
+  needs_reauth: { label: "Reconnect needed", variant: "danger" },
+  error: { label: "Error", variant: "danger" },
 };
 
 /** Reads the session and DB; render inside <Suspense>. */
@@ -54,7 +54,7 @@ export async function MailboxList() {
                     {PROVIDER_LABEL[account.provider]} · {formatSyncStatus(account, now)}
                   </p>
                 </div>
-                <Badge variant={status.variant}>{status.label}</Badge>
+                <Chip variant={status.variant}>{status.label}</Chip>
                 {account.status !== "active" && configured.includes(account.provider) ? (
                   <form action={connectMailboxAction}>
                     <input type="hidden" name="provider" value={account.provider} />
@@ -77,7 +77,7 @@ export async function MailboxList() {
                     <Button
                       type="submit"
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       aria-describedby={`trash-scope-${account.id}`}
                     >
                       Reconnect
@@ -120,7 +120,7 @@ export async function MailboxList() {
                       <Button
                         type="submit"
                         size="sm"
-                        variant="outline"
+                        variant="secondary"
                         aria-label={`Save auto-draft setting for ${account.emailAddress}`}
                       >
                         Save

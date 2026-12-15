@@ -14,7 +14,7 @@ export function ConnectButtons({ configured }: { configured: MailProviderId[] })
             <input type="hidden" name="provider" value={provider} />
             <Button
               type="submit"
-              variant="outline"
+              variant="secondary"
               disabled={!enabled}
               aria-describedby={enabled ? undefined : hintId}
               className="w-full sm:w-auto"

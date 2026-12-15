@@ -116,7 +116,7 @@ export function TrashToastProvider({ children }: { children: ReactNode }) {
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 disabled={undoing}
                 onClick={() => void undo(toast.undoIds)}
               >

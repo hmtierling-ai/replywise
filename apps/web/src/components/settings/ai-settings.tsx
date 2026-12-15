@@ -12,8 +12,8 @@ import {
   setClassificationModelAction,
   setPrioritizationAction,
 } from "@/app/(app)/settings/ai/actions";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { requireUser } from "@/lib/auth";
@@ -21,8 +21,8 @@ import { getDb } from "@/lib/db";
 import { WritingSettings } from "./writing-settings";
 
 const STATUS = {
-  valid: { label: "Valid", variant: "secondary" },
-  invalid: { label: "Rejected", variant: "destructive" },
+  valid: { label: "Valid", variant: "neutral" },
+  invalid: { label: "Rejected", variant: "danger" },
   unverified: { label: "Unverified", variant: "outline" },
 } as const;
 
@@ -85,7 +85,7 @@ export async function AiSettings() {
             ))}
           </fieldset>
           <div>
-            <Button type="submit" variant="outline" size="sm">
+            <Button type="submit" variant="secondary" size="sm">
               Save priority
             </Button>
           </div>
@@ -101,11 +101,11 @@ export async function AiSettings() {
         {credential ? (
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <span className="font-mono">••••{credential.keyHint}</span>
-            <Badge variant={STATUS[credential.status].variant}>
+            <Chip variant={STATUS[credential.status].variant}>
               {STATUS[credential.status].label}
-            </Badge>
+            </Chip>
             <form action={deleteAiKeyAction}>
-              <Button type="submit" variant="outline" size="sm">
+              <Button type="submit" variant="secondary" size="sm">
                 Remove key
               </Button>
             </form>
@@ -159,7 +159,7 @@ export async function AiSettings() {
             ))}
           </fieldset>
           <div>
-            <Button type="submit" variant="outline" size="sm">
+            <Button type="submit" variant="secondary" size="sm">
               Save model
             </Button>
           </div>

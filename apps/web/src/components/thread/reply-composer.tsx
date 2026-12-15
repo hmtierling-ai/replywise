@@ -129,7 +129,7 @@ function FailedSendItem({ draft, threadId }: { draft: DraftView; threadId: strin
         <form action={editFailedSendAction}>
           <input type="hidden" name="draftId" value={draft.id} />
           <input type="hidden" name="threadId" value={threadId} />
-          <Button type="submit" size="sm" variant="outline">
+          <Button type="submit" size="sm" variant="secondary">
             Edit
           </Button>
         </form>
@@ -210,7 +210,7 @@ function DraftItem({
           <Button
             type="submit"
             size="sm"
-            variant="outline"
+            variant="secondary"
             disabled={draft.saving}
             formAction={saveDraftEditAction}
           >
