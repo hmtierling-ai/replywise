@@ -198,6 +198,18 @@ describe("scheduleSendAction", () => {
     });
     expect(dbMocks.undoSend).toHaveBeenCalledWith({}, "user-1", DRAFT_ID, NOW);
   });
+
+  it("refuses to schedule while bracketed placeholders are left", async () => {
+    encryptor.decryptString.mockResolvedValue("Hi Ada,\n\nWe reply until [date].");
+    await expect(
+      scheduleSendAction({ draftId: DRAFT_ID, expectedBody: "Hi Ada,\n\nWe reply until [date]." }),
+    ).resolves.toEqual({ ok: false, error: "placeholders_left" });
+    expect(dbMocks.scheduleSend).not.toHaveBeenCalled();
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(sendActionError("placeholders_left")).toBe(
+      "Fill in the bracketed fields before sending.",
+    );
+  });
 });
 
 describe("undoSendAction", () => {
