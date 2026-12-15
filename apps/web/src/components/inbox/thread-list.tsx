@@ -15,6 +15,8 @@ import { connection } from "next/server";
 import { CategoryBadge } from "@/components/inbox/category-badge";
 import { EmptyInbox } from "@/components/inbox/empty-inbox";
 import { OTHER_TAB_TEXT } from "@/components/inbox/other-tabs";
+import { ReadingPane } from "@/components/inbox/reading-pane";
+import { ThreadRowLink } from "@/components/inbox/thread-row-link";
 import { LocalTime } from "@/components/local-time";
 import { RowCheckbox, ThreadSelection } from "@/components/trash/thread-selection";
 import { Badge } from "@/components/ui/badge";
@@ -75,7 +77,13 @@ function emptyView(view: ThreadListView): { title: string; description: string }
 }
 
 /** Reads the session and DB; render inside <Suspense>. */
-export async function ThreadList({ view }: { view: ThreadListView }) {
+export async function ThreadList({
+  view,
+  openId = null,
+}: {
+  view: ThreadListView;
+  openId?: string | null;
+}) {
   const user = await requireUser();
   await connection();
   const db = getDb();
@@ -95,41 +103,52 @@ export async function ThreadList({ view }: { view: ThreadListView }) {
   }
 
   const threads = await loadThreads(db, user.id, view);
-  const empty = threads.length === 0 ? emptyView(view) : null;
-  if (empty) return <EmptyInbox title={empty.title} description={empty.description} />;
   if (threads.length === 0) {
-    const state = emptyInboxState(mailboxes);
-    if (state === "syncing") {
-      return (
-        <EmptyInbox
-          title="Syncing your inbox…"
-          description="Replywise is bringing in the last 30 days of mail. This usually takes a few minutes."
-        />
-      );
-    }
-    if (state === "needs_attention") {
-      return (
-        <EmptyInbox
-          title="Your mailbox needs attention"
-          description="Replywise can't sync right now. Check Settings → Mailboxes."
-          action={
-            <Button asChild size="sm">
-              <Link href="/settings/mailboxes">Open mailboxes</Link>
-            </Button>
-          }
-        />
-      );
-    }
+    const emptyState = renderEmptyState(view, mailboxes);
+    return openId ? <ReadingPane list={emptyState} openId={openId} rowIds={[]} /> : emptyState;
+  }
+  const now = new Date();
+  return (
+    <ReadingPane
+      list={<ThreadRows threads={threads} mailboxes={mailboxes} now={now} />}
+      openId={openId}
+      rowIds={threads.map((thread) => thread.id)}
+    />
+  );
+}
+
+/** The list's empty copy (unchanged from M8): view-specific, else the inbox sync states. */
+function renderEmptyState(view: ThreadListView, mailboxes: MailAccountSummary[]) {
+  const empty = emptyView(view);
+  if (empty) return <EmptyInbox title={empty.title} description={empty.description} />;
+  const state = emptyInboxState(mailboxes);
+  if (state === "syncing") {
     return (
       <EmptyInbox
-        title="You're all caught up"
-        description="There is nothing in your inbox right now."
+        title="Syncing your inbox…"
+        description="Replywise is bringing in the last 30 days of mail. This usually takes a few minutes."
       />
     );
   }
-
-  const now = new Date();
-  return <ThreadRows threads={threads} mailboxes={mailboxes} now={now} />;
+  if (state === "needs_attention") {
+    return (
+      <EmptyInbox
+        title="Your mailbox needs attention"
+        description="Replywise can't sync right now. Check Settings → Mailboxes."
+        action={
+          <Button asChild size="sm">
+            <Link href="/settings/mailboxes">Open mailboxes</Link>
+          </Button>
+        }
+      />
+    );
+  }
+  return (
+    <EmptyInbox
+      title="You're all caught up"
+      description="There is nothing in your inbox right now."
+    />
+  );
 }
 
 export type RowMailbox = Pick<
@@ -160,9 +179,9 @@ export function ThreadRows({
         {threads.map((thread) => (
           <li key={thread.id} className="flex items-stretch">
             <RowCheckbox threadId={thread.id} label={thread.subject || "(no subject)"} />
-            <Link
-              href={`/thread/${thread.id}`}
-              data-unread={thread.isUnread ? "true" : "false"}
+            <ThreadRowLink
+              threadId={thread.id}
+              unread={thread.isUnread}
               className={cn(
                 "flex min-w-0 flex-1 flex-col gap-0.5 py-3 pr-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:pr-6",
                 // Rows without a checkbox (not Gmail) keep the list's usual left padding.
@@ -217,7 +236,7 @@ export function ThreadRows({
                   {thread.reasons[0]}
                 </p>
               ) : null}
-            </Link>
+            </ThreadRowLink>
           </li>
         ))}
       </ul>
