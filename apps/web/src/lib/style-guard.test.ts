@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -97,7 +97,6 @@ describe("style guard", () => {
 
   it("patterns follow the same rules", () => {
     const dir = path.join(SRC, "components/patterns");
-    if (!existsSync(dir)) return;
     const files = (readdirSync(dir, { recursive: true }) as string[])
       .map((f) => `components/patterns/${f.split(path.sep).join("/")}`)
       .filter((f) => f.endsWith(".tsx") && !f.endsWith(".test.tsx"));
