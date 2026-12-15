@@ -54,4 +54,5 @@ export const CONTRAST_PAIRS: readonly { fg: Role; bg: Role; min: 3 | 4.5 }[] = [
   { fg: "accent", bg: "surface", min: 3 },
   { fg: "focus-ring", bg: "background", min: 3 },
   { fg: "focus-ring", bg: "surface", min: 3 },
+  { fg: "focus-ring", bg: "primary", min: 3 },
 ];

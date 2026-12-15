@@ -67,7 +67,7 @@
   --accent-foreground: var(--orange-400);
   --danger: var(--red-400);
   --highlight: var(--amber-700);
-  --focus-ring: var(--orange-400);
+  --focus-ring: var(--orange-500);
 }
 
 /* shadcn names, re-pointed at the roles (same in both themes) */
@@ -184,7 +184,7 @@
   font-weight: 400;
 }
 @utility text-label {
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.6875rem;
   line-height: 1rem;
   font-weight: 500;
@@ -194,7 +194,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-focus-ring/50;
+    @apply border-border outline-focus-ring;
   }
   body {
     @apply bg-background text-body text-foreground;

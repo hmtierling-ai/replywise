@@ -60,8 +60,9 @@ Live reference: sign in and open `/design-system` (linked from Settings). It sho
 - **Corner radius**: `--radius` in `globals.css`.
 - **Every button**: the variants in `src/components/ui/button.tsx`.
 - **Dark mode**: the `/* roles: dark */` block.
+- **Fonts**: load them with `next/font` in `src/app/layout.tsx`, then point `--font-sans` / `--font-mono` in the `@theme` block of `globals.css` at the font variables.
 
-After any color change run `pnpm --filter @replywise/web exec vitest run src/lib/contrast.test.ts` (WCAG AA pairs, light and dark), then check `/design-system`.
+After any color change run `pnpm --filter @replywise/web exec vitest run src/app/globals.contrast.test.ts src/lib/contrast.test.ts` (`globals.contrast.test.ts` checks the WCAG AA pairs in light and dark; `contrast.test.ts` checks the ratio math), then check `/design-system`.
 
 ## Adding a pattern
 
