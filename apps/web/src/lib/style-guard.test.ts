@@ -28,9 +28,6 @@ const RULES: { pattern: RegExp; fix: string }[] = [
 /** Files allowed to break the rules, each with a reason. */
 const ALLOWED: Record<string, string> = {};
 
-/** Not migrated yet (Tasks 6–10 remove entries; Task 11 deletes this set). */
-const PENDING = new Set<string>([]);
-
 function screens(): string[] {
   return (readdirSync(SRC, { recursive: true }) as string[])
     .map((f) => f.split(path.sep).join("/"))
@@ -48,14 +45,9 @@ function violations(file: string): string[] {
 describe("style guard", () => {
   it("screens use only roles, text styles and components", () => {
     const found = screens()
-      .filter((f) => !(f in ALLOWED) && !PENDING.has(f))
+      .filter((f) => !(f in ALLOWED))
       .flatMap((f) => violations(f).map((v) => `${f}: ${v}`));
     expect(found).toEqual([]);
-  });
-
-  it("PENDING lists only files that still need migrating", () => {
-    const done = [...PENDING].filter((f) => violations(f).length === 0);
-    expect(done, "migrated — remove from PENDING").toEqual([]);
   });
 
   it("patterns follow the same rules", () => {
