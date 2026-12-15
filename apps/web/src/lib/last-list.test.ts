@@ -22,4 +22,9 @@ describe("last list path", () => {
     window.sessionStorage.setItem("rw:last-list", "//evil.example");
     expect(lastListPath()).toBe("/inbox");
   });
+
+  it("forgets the opened thread when remembering a list", () => {
+    rememberListPath("/search?q=a&open=11111111-1111-4111-8111-111111111111");
+    expect(lastListPath()).toBe("/search?q=a");
+  });
 });
