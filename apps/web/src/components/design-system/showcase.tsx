@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/patterns/empty-state";
 import { Eyebrow } from "@/components/patterns/eyebrow";
-import { FormField } from "@/components/patterns/form-field";
 import { ListRow } from "@/components/patterns/list-row";
 import { Notice } from "@/components/patterns/notice";
 import { SectionHeader } from "@/components/patterns/section-header";
@@ -10,6 +9,7 @@ import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { Panel, PanelBody, PanelFooter, PanelHeader } from "@/components/ui/panel";
 import { Textarea } from "@/components/ui/textarea";
+import { FormFieldDemos } from "./form-field-demos";
 
 const BUTTON_VARIANTS = ["primary", "secondary", "ghost", "danger"] as const;
 const CHIP_VARIANTS = ["neutral", "accent", "outline", "danger"] as const;
@@ -95,12 +95,7 @@ export function PatternsShowcase() {
         <Eyebrow>Summary</Eyebrow>
       </Group>
       <Group title="FormField">
-        <FormField id="ds-help" label="With help" help="Helper text under the field.">
-          {(describedBy) => <Input id="ds-help" aria-describedby={describedBy} />}
-        </FormField>
-        <FormField id="ds-error" label="With error" error="Something is wrong.">
-          {(describedBy) => <Input id="ds-error" aria-invalid aria-describedby={describedBy} />}
-        </FormField>
+        <FormFieldDemos />
       </Group>
       <Group title="SectionHeader">
         <SectionHeader
