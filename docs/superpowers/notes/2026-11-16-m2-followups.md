@@ -167,3 +167,19 @@ The final whole-branch review verdict was "ready to merge with fixes"; the fixes
 - Both services run the migration bundle as pre-deploy, serialised by a Postgres advisory lock.
 - `cleanup:e2e` refuses any non-local database host.
 - `CLIENT_IP_HEADER=x-real-ip` per Railway specs page. Overwriting of the header is not contractually documented; Railway staff say it is overwritten at the edge.
+
+## M9 decisions (2026-12-14)
+
+- **Reading pane:**
+  - always on from `lg` and driven by `?open=<id>` on list pages;
+  - CSS-only single column below `lg`;
+  - `/thread/<id>` kept for old links;
+  - after Delete in the pane, open the next row, else the previous one, else the empty pane;
+  - `#` deletes checked rows first, else the open thread.
+- **Placeholders:**
+  - `[…]` with 1–40 characters, no brackets or line breaks;
+  - highlighted by a mirror behind the unchanged textarea;
+  - Send is blocked in the UI and by `scheduleSendAction` (`placeholders_left`);
+  - saving to Gmail drafts is still allowed;
+  - the signature is not checked.
+- **Out of scope:** turning the pane off, a resizable divider, j/k navigation, prompt changes.

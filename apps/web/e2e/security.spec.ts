@@ -88,7 +88,7 @@ test("sign-in, inbox, thread and mailbox settings render and work under a per-re
 
   await expectNoncedPage(page, await page.goto("/inbox"));
   await page.getByRole("link", { name: /Contract to sign/ }).click();
-  await expect(page).toHaveURL(new RegExp(`/thread/${threadId}$`));
+  await expect(page).toHaveURL(new RegExp(`/inbox\\?open=${threadId}$`));
 
   await expectNoncedPage(page, await page.goto(`/thread/${threadId}`));
   await expect(page.getByRole("heading", { name: "Contract to sign" })).toBeVisible();
