@@ -4,16 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Panel, PanelBody, PanelFooter, PanelHeader } from "@/components/ui/panel";
 import { authClient } from "@/lib/auth-client";
 
 export function SignUpForm() {
@@ -41,15 +34,14 @@ export function SignUpForm() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Create your account</CardTitle>
-        <CardDescription>
-          Replywise drafts replies. It never sends email without your confirmation.
-        </CardDescription>
-      </CardHeader>
+    <Panel>
+      <PanelHeader
+        titleAs="h1"
+        title="Create your account"
+        description="Replywise drafts replies. It never sends email without your confirmation."
+      />
       <form onSubmit={handleSubmit}>
-        <CardContent className="flex flex-col gap-4">
+        <PanelBody className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor="name">Name</Label>
             <Input id="name" name="name" autoComplete="name" required />
@@ -79,8 +71,8 @@ export function SignUpForm() {
               {error}
             </p>
           ) : null}
-        </CardContent>
-        <CardFooter className="mt-6 flex flex-col gap-3">
+        </PanelBody>
+        <PanelFooter className="mt-6 flex flex-col gap-3">
           <Button type="submit" className="w-full" disabled={pending}>
             {pending ? "Creating account…" : "Create account"}
           </Button>
@@ -93,8 +85,8 @@ export function SignUpForm() {
               Sign in
             </Link>
           </p>
-        </CardFooter>
+        </PanelFooter>
       </form>
-    </Card>
+    </Panel>
   );
 }

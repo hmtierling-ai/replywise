@@ -4,16 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Panel, PanelBody, PanelFooter, PanelHeader } from "@/components/ui/panel";
 import { authClient } from "@/lib/auth-client";
 
 export function SignInForm({ allowSignUp }: { allowSignUp: boolean }) {
@@ -40,13 +33,14 @@ export function SignInForm({ allowSignUp }: { allowSignUp: boolean }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Welcome back</CardTitle>
-        <CardDescription>Sign in to your Replywise account.</CardDescription>
-      </CardHeader>
+    <Panel>
+      <PanelHeader
+        titleAs="h1"
+        title="Welcome back"
+        description="Sign in to your Replywise account."
+      />
       <form onSubmit={handleSubmit}>
-        <CardContent className="flex flex-col gap-4">
+        <PanelBody className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor="email">Email</Label>
             <Input id="email" name="email" type="email" autoComplete="email" required />
@@ -66,8 +60,8 @@ export function SignInForm({ allowSignUp }: { allowSignUp: boolean }) {
               {error}
             </p>
           ) : null}
-        </CardContent>
-        <CardFooter className="mt-6 flex flex-col gap-3">
+        </PanelBody>
+        <PanelFooter className="mt-6 flex flex-col gap-3">
           <Button type="submit" className="w-full" disabled={pending}>
             {pending ? "Signing in…" : "Sign in"}
           </Button>
@@ -82,8 +76,8 @@ export function SignInForm({ allowSignUp }: { allowSignUp: boolean }) {
               </Link>
             </p>
           ) : null}
-        </CardFooter>
+        </PanelFooter>
       </form>
-    </Card>
+    </Panel>
   );
 }

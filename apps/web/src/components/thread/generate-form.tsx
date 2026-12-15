@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { generateDraftAction } from "@/app/(app)/thread/[id]/actions";
 import { AiLimitAlert } from "@/components/thread/ai-limit-alert";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { AI_ACTION_IDLE, type AiActionState } from "@/lib/draft-messages";
 
 /** Tone, instructions and Generate; explains the hourly limit when the action refuses. */
@@ -44,13 +45,12 @@ export function GenerateForm({
       <label htmlFor="reply-instructions" className="sr-only">
         Instructions (optional)
       </label>
-      <textarea
+      <Textarea
         id="reply-instructions"
         name="instructions"
         maxLength={2000}
         rows={2}
         placeholder="Instructions (optional), e.g. suggest Thursday afternoon"
-        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
       />
       <div>
         <Button type="submit" size="sm" disabled={pending}>

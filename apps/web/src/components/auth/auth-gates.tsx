@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Panel, PanelFooter, PanelHeader } from "@/components/ui/panel";
 import { getEnv } from "@/lib/env";
 import { SignInForm } from "./sign-in-form";
 import { SignUpForm } from "./sign-up-form";
@@ -16,19 +16,20 @@ export async function SignUpGate() {
   await connection();
   if (getEnv().ALLOW_SIGNUP) return <SignUpForm />;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Sign-up is closed</CardTitle>
-        <CardDescription>This Replywise instance is not accepting new accounts.</CardDescription>
-      </CardHeader>
-      <CardFooter>
+    <Panel>
+      <PanelHeader
+        titleAs="h1"
+        title="Sign-up is closed"
+        description="This Replywise instance is not accepting new accounts."
+      />
+      <PanelFooter>
         <Link
           href="/sign-in"
           className="text-sm font-medium text-foreground underline-offset-4 hover:underline"
         >
           Sign in
         </Link>
-      </CardFooter>
-    </Card>
+      </PanelFooter>
+    </Panel>
   );
 }

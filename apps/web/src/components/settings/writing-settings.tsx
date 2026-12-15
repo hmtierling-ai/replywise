@@ -5,11 +5,9 @@ import { saveWritingPreferencesAction } from "@/app/(app)/settings/ai/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-
-const textareaClass =
-  "w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 /** Reads the session and DB; render inside <Suspense>. */
 export async function WritingSettings() {
@@ -73,14 +71,13 @@ export async function WritingSettings() {
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="signature">Signature</Label>
-          <textarea
+          <Textarea
             id="signature"
             name="signature"
             rows={3}
             maxLength={1000}
             defaultValue={prefs.signature}
             aria-describedby="signature-hint"
-            className={textareaClass}
           />
           <p id="signature-hint" className="text-xs text-muted-foreground">
             Added to the end of drafts saved to Gmail.
@@ -89,14 +86,13 @@ export async function WritingSettings() {
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="writingStyleNotes">Writing style notes</Label>
-          <textarea
+          <Textarea
             id="writingStyleNotes"
             name="writingStyleNotes"
             rows={4}
             maxLength={2000}
             defaultValue={prefs.writingStyleNotes}
             aria-describedby="style-notes-hint"
-            className={textareaClass}
           />
           <p id="style-notes-hint" className="text-xs text-muted-foreground">
             e.g. I write short paragraphs and sign off with &apos;Cheers&apos;.
