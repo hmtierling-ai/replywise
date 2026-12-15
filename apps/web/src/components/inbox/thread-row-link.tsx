@@ -24,7 +24,6 @@ export function ThreadRowLink({
   return (
     <Link
       href={openHref(pathname, params.toString(), threadId)}
-      scroll={false}
       data-unread={unread ? "true" : "false"}
       aria-current={active ? "true" : undefined}
       className={cn(className, active && "bg-muted")}

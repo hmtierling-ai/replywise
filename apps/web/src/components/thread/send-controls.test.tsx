@@ -1,8 +1,16 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_BODY } from "@/lib/draft-body";
+import { PlaceholderScope, useReportPlaceholders } from "./placeholder-scope";
 import { SendControls } from "./send-controls";
+
+function ReportNone() {
+  const report = useReportPlaceholders();
+  useEffect(() => report?.([]), [report]);
+  return null;
+}
 
 const { scheduleSendAction, refresh } = vi.hoisted(() => ({
   scheduleSendAction: vi.fn(),
@@ -74,5 +82,22 @@ describe("SendControls", () => {
     );
     expect(screen.getByRole("button", { name: "Send…" })).toBeDisabled();
     expect(screen.getByText("Fill in [date] before sending")).toBeInTheDocument();
+  });
+
+  it("refuses in the dialog when the live editor is clean but the saved body still has placeholders", async () => {
+    render(
+      <PlaceholderScope>
+        <ReportNone />
+        <SendControls
+          draftId="d4"
+          savedBody="Until [date]."
+          to="ada@example.com"
+          subject="Re: Hi"
+        />
+      </PlaceholderScope>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Send…" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Fill in [date] before sending");
+    expect(screen.queryByRole("button", { name: "Send now" })).toBeNull();
   });
 });

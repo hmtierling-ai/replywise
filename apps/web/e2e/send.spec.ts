@@ -127,7 +127,9 @@ test("a draft with [placeholders] cannot be sent until they are filled in", asyn
   await expect(composer.getByText("Fill in [date] before sending")).toBeVisible();
 
   await composer.getByRole("textbox", { name: "Reply draft" }).fill("Hi Ada,\n\nSigned by Friday.");
-  const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.ok());
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().includes(`/thread/${threadId}`) && r.ok(),
+  );
   await composer.getByRole("button", { name: "Save edits" }).click();
   await saved;
   await page.reload();

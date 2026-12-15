@@ -42,7 +42,8 @@ export function DeleteThreadButton({
         return;
       }
       showTrashResult(result);
-      router.push(pane ? openHref(pathname, search, pane.nextId) : lastListPath());
+      if (pane) router.replace(openHref(pathname, search, pane.nextId));
+      else router.push(lastListPath());
     } catch {
       setError(TRASH_FAILURE_TEXT.gmail_error);
     } finally {

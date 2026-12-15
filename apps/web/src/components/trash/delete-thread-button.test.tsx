@@ -6,9 +6,10 @@ import { DeleteThreadButton } from "./delete-thread-button";
 import { TrashToastProvider } from "./trash-toast";
 
 const THREAD = "11111111-1111-4111-8111-111111111111";
-const { trashThreadsAction, push, nav } = vi.hoisted(() => ({
+const { trashThreadsAction, push, replace, nav } = vi.hoisted(() => ({
   trashThreadsAction: vi.fn(),
   push: vi.fn(),
+  replace: vi.fn(),
   nav: { pathname: "/inbox", search: "" },
 }));
 vi.mock("@/app/(app)/thread/trash-actions", () => ({
@@ -16,7 +17,7 @@ vi.mock("@/app/(app)/thread/trash-actions", () => ({
   untrashThreadsAction: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push, refresh: vi.fn() }),
+  useRouter: () => ({ push, replace, refresh: vi.fn() }),
   usePathname: () => nav.pathname,
   useSearchParams: () => new URLSearchParams(nav.search),
 }));
@@ -97,7 +98,8 @@ describe("DeleteThreadButton", () => {
       </TrashToastProvider>,
     );
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/search?q=bill&open=next-id"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/search?q=bill&open=next-id"));
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("in the pane, closes the pane when there is no next thread", async () => {
@@ -111,7 +113,22 @@ describe("DeleteThreadButton", () => {
       </TrashToastProvider>,
     );
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/inbox"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/inbox"));
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("deletes with # in the pane when no rows are checked", async () => {
+    trashThreadsAction.mockResolvedValue({ trashed: [THREAD], failed: [] });
+    render(
+      <TrashToastProvider>
+        <ReadingPaneProvider>
+          <CheckedRows count={0} />
+          <DeleteThreadButton threadId={THREAD} canTrash pane={{ nextId: null }} />
+        </ReadingPaneProvider>
+      </TrashToastProvider>,
+    );
+    await userEvent.keyboard("#");
+    expect(trashThreadsAction).toHaveBeenCalledWith({ threadIds: [THREAD] });
   });
 
   it("leaves # to the list while rows are checked", async () => {
