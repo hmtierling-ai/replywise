@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { generateDraftAction } from "@/app/(app)/thread/[id]/actions";
 import { AiLimitAlert } from "@/components/thread/ai-limit-alert";
 import { Button } from "@/components/ui/button";
+import { INPUT_BOX } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { AI_ACTION_IDLE, type AiActionState } from "@/lib/draft-messages";
 
@@ -33,7 +34,7 @@ export function GenerateForm({
           id="reply-tone"
           name="tone"
           defaultValue={defaultTone}
-          className="h-8 rounded-lg border border-border bg-background px-2 text-body"
+          className={INPUT_BOX}
         >
           {REPLY_TONES.map((tone) => (
             <option key={tone} value={tone}>

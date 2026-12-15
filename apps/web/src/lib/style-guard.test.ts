@@ -57,4 +57,22 @@ describe("style guard", () => {
       .filter((f) => f.endsWith(".tsx") && !f.endsWith(".test.tsx"));
     expect(files.flatMap((f) => violations(f).map((v) => `${f}: ${v}`))).toEqual([]);
   });
+
+  it("ui primitives use text styles and the overlay shadow token", () => {
+    const dir = path.join(SRC, "components/ui");
+    const bad = [
+      { pattern: /\btext-(?:xs|sm|base|lg|xl|[2-9]xl)\b/g, fix: "use a text style" },
+      { pattern: /\bshadow-(?:sm|md|lg|xl|2xl)\b/g, fix: "use shadow-overlay" },
+    ];
+    const found = (readdirSync(dir, { recursive: true }) as string[])
+      .map((f) => f.split(path.sep).join("/"))
+      .filter((f) => f.endsWith(".tsx") && !f.endsWith(".test.tsx"))
+      .flatMap((f) => {
+        const text = readFileSync(path.join(dir, f), "utf8");
+        return bad.flatMap(({ pattern, fix }) =>
+          [...text.matchAll(pattern)].map((m) => `components/ui/${f}: ${m[0]} → ${fix}`),
+        );
+      });
+    expect(found).toEqual([]);
+  });
 });
