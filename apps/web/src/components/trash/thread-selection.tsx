@@ -117,7 +117,7 @@ export function ThreadSelection({
   return (
     <SelectionContext value={value}>
       {trashable.size > 0 || showReconnectHint ? (
-        <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-2 text-sm sm:px-6">
+        <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-2 text-label sm:px-6">
           <label className="flex items-center gap-2">
             <input
               type="checkbox"
@@ -137,7 +137,7 @@ export function ThreadSelection({
           <Button
             type="button"
             size="sm"
-            variant="outline"
+            variant="secondary"
             disabled={selected.size === 0 || busy}
             aria-describedby={showReconnectHint ? HINT_ID : undefined}
             onClick={() => void deleteSelected()}
@@ -145,7 +145,7 @@ export function ThreadSelection({
             Delete selected
           </Button>
           {full ? (
-            <span id={CAP_ID} className="text-xs text-muted-foreground">
+            <span id={CAP_ID} className="text-meta text-muted-foreground">
               {CAP_TEXT}
             </span>
           ) : null}
@@ -153,7 +153,7 @@ export function ThreadSelection({
             <Link
               id={HINT_ID}
               href="/settings/mailboxes"
-              className="text-xs text-muted-foreground underline underline-offset-4"
+              className="text-meta text-muted-foreground underline underline-offset-4"
             >
               {RECONNECT_TO_DELETE}
             </Link>

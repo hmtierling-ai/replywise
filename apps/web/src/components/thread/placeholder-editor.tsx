@@ -2,12 +2,9 @@
 
 import { findPlaceholders, splitPlaceholders } from "@replywise/core";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { TEXTAREA_BOX, Textarea } from "@/components/ui/textarea";
 import { fieldsToFillText } from "@/lib/placeholder-messages";
 import { useReportPlaceholders } from "./placeholder-scope";
-
-// Mirror and textarea must share every box and text metric, or the highlight drifts.
-const BOX =
-  "rounded-lg border px-3 py-2 text-sm whitespace-pre-wrap break-words [scrollbar-gutter:stable]";
 
 /**
  * The reply editor (spec M9 §2): the same plain textarea as before, with an aria-hidden mirror
@@ -37,18 +34,15 @@ export function PlaceholderEditor({
 
   return (
     <div className="flex flex-col gap-1">
-      <div className="relative rounded-lg bg-background">
+      <div className="relative rounded-md bg-surface">
         <div
           ref={mirror}
           aria-hidden
-          className={`${BOX} pointer-events-none absolute inset-0 overflow-hidden border-transparent text-transparent`}
+          className={`${TEXTAREA_BOX} pointer-events-none absolute inset-0 overflow-hidden border-transparent text-transparent`}
         >
           {splitPlaceholders(text).map((part) =>
             part.placeholder ? (
-              <mark
-                key={part.start}
-                className="rounded-sm bg-amber-200 text-transparent dark:bg-amber-500/40"
-              >
+              <mark key={part.start} className="rounded-sm bg-highlight text-transparent">
                 {part.text}
               </mark>
             ) : (
@@ -58,7 +52,7 @@ export function PlaceholderEditor({
           {/* Keeps a trailing newline's line box, so both layers have the same height. */}
           {"​"}
         </div>
-        <textarea
+        <Textarea
           id={id}
           name={name}
           value={text}
@@ -69,11 +63,11 @@ export function PlaceholderEditor({
           onScroll={(event) => {
             if (mirror.current) mirror.current.scrollTop = event.currentTarget.scrollTop;
           }}
-          className={`${BOX} relative block w-full border-border bg-transparent`}
+          className="relative bg-transparent"
         />
       </div>
       {found.length > 0 ? (
-        <p id={hintId} className="text-xs text-amber-700 dark:text-amber-400">
+        <p id={hintId} className="text-meta text-accent-foreground">
           {fieldsToFillText(found)}
         </p>
       ) : null}

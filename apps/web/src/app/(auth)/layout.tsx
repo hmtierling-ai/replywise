@@ -1,17 +1,17 @@
 export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="grid min-h-dvh place-items-center bg-muted/40 px-4 py-12">
+    <div className="grid min-h-dvh place-items-center bg-background px-4 py-12">
       <div className="w-full max-w-sm">
-        <div className="mb-8 flex items-center justify-center gap-2 text-sm font-semibold tracking-tight">
+        <div className="mb-8 flex items-center justify-center gap-2 text-heading">
           <span
             aria-hidden
-            className="grid size-7 place-items-center rounded-md bg-foreground text-xs font-bold text-background"
+            className="grid size-7 place-items-center rounded-md bg-primary text-label text-primary-foreground"
           >
             R
           </span>
           Replywise
         </div>
-        {children}
+        <div className="rounded-lg border border-dashed border-border p-2">{children}</div>
       </div>
     </div>
   );

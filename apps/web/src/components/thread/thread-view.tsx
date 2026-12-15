@@ -5,11 +5,13 @@ import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { PaneBackLink } from "@/components/inbox/pane-back-link";
 import { LocalTime } from "@/components/local-time";
+import { Notice } from "@/components/patterns/notice";
 import { InsightPanel } from "@/components/thread/insight-panel";
 import { PendingRefresher } from "@/components/thread/pending-refresher";
 import { type DraftView, ReplyComposer } from "@/components/thread/reply-composer";
 import { SummaryPanel } from "@/components/thread/summary-panel";
 import { DeleteThreadButton } from "@/components/trash/delete-thread-button";
+import { Panel } from "@/components/ui/panel";
 import { buildEmailDocument, gmailThreadUrl, sanitizeEmailHtml } from "@/lib/email-html";
 import { formatThreadTime } from "@/lib/inbox-format";
 import { EmailFrame } from "./email-frame";
@@ -50,21 +52,19 @@ export function ThreadView({
       {inPane ? (
         <PaneBackLink />
       ) : (
-        <Link href="/inbox" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link href="/inbox" className="text-label text-muted-foreground hover:text-foreground">
           ← All mail
         </Link>
       )}
       <header className="mt-3 flex flex-wrap items-start justify-between gap-3">
-        <Heading className="text-xl font-semibold tracking-tight">
-          {view.subject || "(no subject)"}
-        </Heading>
+        <Heading className="text-title">{view.subject || "(no subject)"}</Heading>
         {view.mailbox.provider === "gmail" ? (
           <div className="flex flex-wrap items-start gap-3">
             <a
               href={gmailThreadUrl(view.mailbox.emailAddress, view.providerThreadId)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+              className="inline-flex items-center gap-1 text-label text-muted-foreground hover:text-foreground"
             >
               Open in Gmail <ExternalLink className="size-3.5" aria-hidden />
             </a>
@@ -86,40 +86,39 @@ export function ThreadView({
       />
       <PendingRefresher active={pending} />
       {view.bodiesUnavailable ? (
-        <p
-          role="status"
-          className="mt-4 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm"
-        >
+        <Notice tone="info" className="mt-4">
           Some message bodies could not be loaded right now. Showing previews instead.
-        </p>
+        </Notice>
       ) : null}
       <ol className="mt-6 flex flex-col gap-4">
         {view.messages.map((message) => (
-          <li key={message.id} className="rounded-lg border border-border">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-3">
-              <p className="text-sm">
-                <span className="font-medium">
-                  {message.isFromUser ? "You" : name(message.from)}
-                </span>{" "}
-                <span className="text-muted-foreground">
-                  to {message.to.map(name).join(", ") || "(no recipients)"}
-                </span>
-              </p>
-              <LocalTime
-                iso={message.sentAt.toISOString()}
-                serverText={formatThreadTime(message.sentAt, now)}
-                className="text-xs text-muted-foreground"
-              />
-            </div>
-            <div className="p-3">
-              {message.body?.html ? (
-                <EmailFrame srcDoc={buildEmailDocument(sanitizeEmailHtml(message.body.html))} />
-              ) : (
-                <p className="whitespace-pre-wrap px-1 text-sm">
-                  {message.body?.text || message.snippet || "(no content)"}
+          <li key={message.id}>
+            <Panel>
+              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-3">
+                <p className="text-body">
+                  <span className="text-heading">
+                    {message.isFromUser ? "You" : name(message.from)}
+                  </span>{" "}
+                  <span className="text-meta text-muted-foreground">
+                    to {message.to.map(name).join(", ") || "(no recipients)"}
+                  </span>
                 </p>
-              )}
-            </div>
+                <LocalTime
+                  iso={message.sentAt.toISOString()}
+                  serverText={formatThreadTime(message.sentAt, now)}
+                  className="text-meta text-muted-foreground"
+                />
+              </div>
+              <div className="p-3">
+                {message.body?.html ? (
+                  <EmailFrame srcDoc={buildEmailDocument(sanitizeEmailHtml(message.body.html))} />
+                ) : (
+                  <p className="whitespace-pre-wrap px-1 text-body">
+                    {message.body?.text || message.snippet || "(no content)"}
+                  </p>
+                )}
+              </div>
+            </Panel>
           </li>
         ))}
       </ol>

@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 function ConfirmDisconnectButton() {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" variant="destructive" disabled={pending}>
+    <Button type="submit" variant="danger" disabled={pending}>
       {pending ? "Disconnecting…" : "Disconnect"}
     </Button>
   );

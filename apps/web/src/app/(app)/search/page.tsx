@@ -1,10 +1,10 @@
 import { listMailAccounts, SEARCH_MAX_CHARS, SEARCH_MIN_CHARS, searchThreads } from "@replywise/db";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { EmptyInbox } from "@/components/inbox/empty-inbox";
 import { LIST_PAGE_CLASS, ReadingPane } from "@/components/inbox/reading-pane";
 import { SearchBox } from "@/components/inbox/search-box";
 import { ThreadListSkeleton, ThreadRows } from "@/components/inbox/thread-list";
+import { EmptyState } from "@/components/patterns/empty-state";
 import { GmailSearch } from "@/components/search/gmail-search";
 import { requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
@@ -35,7 +35,9 @@ async function SearchContent({
   const list = (
     <>
       {results.length === 0 ? (
-        <EmptyInbox
+        <EmptyState
+          headingAs="h1"
+          framed
           title="No matches in Replywise"
           description="Replywise searches subjects, senders and previews of synced mail. Try searching all of Gmail below."
         />
@@ -55,7 +57,7 @@ async function SearchContent({
           <ReadingPane list={list} openId={openId} rowIds={results.map((thread) => thread.id)} />
         )
       ) : (
-        <p className="px-4 py-4 text-sm text-muted-foreground sm:px-6">
+        <p className="px-4 py-4 text-meta text-muted-foreground sm:px-6">
           Type at least 2 characters to search subjects, senders and previews.
         </p>
       )}

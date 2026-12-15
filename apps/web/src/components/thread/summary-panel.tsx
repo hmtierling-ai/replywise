@@ -1,6 +1,10 @@
 import type { ThreadSummary } from "@replywise/db";
 import Link from "next/link";
+import { Eyebrow } from "@/components/patterns/eyebrow";
+import { FieldError } from "@/components/patterns/field-error";
 import { SummarizeForm } from "@/components/thread/summarize-form";
+import { Chip } from "@/components/ui/chip";
+import { Panel, PanelBody } from "@/components/ui/panel";
 import { generationError } from "@/lib/draft-messages";
 
 export function SummaryPanel({
@@ -18,7 +22,7 @@ export function SummaryPanel({
   hasValidKey: boolean;
 }) {
   const keyLink = (
-    <Link href="/settings/ai" className="text-sm underline underline-offset-4">
+    <Link href="/settings/ai" className="text-body underline underline-offset-4">
       Add your Anthropic key to summarize
     </Link>
   );
@@ -31,20 +35,18 @@ export function SummaryPanel({
   } else if (summary.status === "pending" && stuck) {
     content = (
       <div className="flex flex-col items-start gap-2">
-        <p role="alert" className="text-sm text-destructive">
-          Summarizing took too long.
-        </p>
+        <FieldError>Summarizing took too long.</FieldError>
         {action("Try again")}
       </div>
     );
   } else if (summary.status === "pending") {
     content = (
       <>
-        <p role="status" className="text-sm font-medium">
+        <p role="status" className="text-heading">
           Summarizing…
         </p>
         {summary.summary ? (
-          <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">
+          <p className="mt-2 whitespace-pre-wrap text-body text-muted-foreground">
             {summary.summary}
           </p>
         ) : null}
@@ -53,9 +55,7 @@ export function SummaryPanel({
   } else if (summary.status === "failed") {
     content = (
       <div className="flex flex-col items-start gap-2">
-        <p role="alert" className="text-sm text-destructive">
-          {generationError(summary.error ?? "internal")}
-        </p>
+        <FieldError>{generationError(summary.error ?? "internal")}</FieldError>
         {action("Try again")}
       </div>
     );
@@ -63,17 +63,21 @@ export function SummaryPanel({
     const stale = summary.throughMessageId !== newestMessageId;
     content = (
       <div className="flex flex-col items-start gap-2">
-        {stale ? <p className="text-xs font-medium text-muted-foreground">Out of date</p> : null}
-        <p className="whitespace-pre-wrap text-sm">{summary.summary}</p>
+        {stale ? <Chip variant="outline">Out of date</Chip> : null}
+        <p className="whitespace-pre-wrap text-body">{summary.summary}</p>
         {action("Refresh summary")}
       </div>
     );
   }
 
   return (
-    <section aria-label="Thread summary" className="mt-4 rounded-lg border border-border px-4 py-3">
-      <h2 className="mb-2 text-sm font-semibold">Summary</h2>
-      {content}
+    <section aria-label="Thread summary" className="mt-4">
+      <Panel>
+        <PanelBody className="flex flex-col gap-2">
+          <Eyebrow as="h2">Summary</Eyebrow>
+          {content}
+        </PanelBody>
+      </Panel>
     </section>
   );
 }

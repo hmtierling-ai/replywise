@@ -3,17 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { FieldError } from "@/components/patterns/field-error";
+import { FormField } from "@/components/patterns/form-field";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Panel, PanelBody, PanelFooter, PanelHeader } from "@/components/ui/panel";
 import { authClient } from "@/lib/auth-client";
 
 export function SignUpForm() {
@@ -41,60 +35,65 @@ export function SignUpForm() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Create your account</CardTitle>
-        <CardDescription>
-          Replywise drafts replies. It never sends email without your confirmation.
-        </CardDescription>
-      </CardHeader>
+    <Panel>
+      <PanelHeader
+        titleAs="h1"
+        title="Create your account"
+        description="Replywise drafts replies. It never sends email without your confirmation."
+      />
       <form onSubmit={handleSubmit}>
-        <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="name">Name</Label>
-            <Input id="name" name="name" autoComplete="name" required />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="email">Email</Label>
-            <Input id="email" name="email" type="email" autoComplete="email" required />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              minLength={12}
-              maxLength={128}
-              required
-              aria-describedby="password-hint"
-            />
-            <p id="password-hint" className="text-xs text-muted-foreground">
-              At least 12 characters.
-            </p>
-          </div>
-          {error ? (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          ) : null}
-        </CardContent>
-        <CardFooter className="mt-6 flex flex-col gap-3">
+        <PanelBody className="flex flex-col gap-4">
+          <FormField id="name" label="Name">
+            {(describedBy) => (
+              <Input
+                id="name"
+                name="name"
+                autoComplete="name"
+                required
+                aria-describedby={describedBy}
+              />
+            )}
+          </FormField>
+          <FormField id="email" label="Email">
+            {(describedBy) => (
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                aria-describedby={describedBy}
+              />
+            )}
+          </FormField>
+          <FormField id="password" label="Password" help="At least 12 characters.">
+            {(describedBy) => (
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                minLength={12}
+                maxLength={128}
+                required
+                aria-describedby={describedBy}
+              />
+            )}
+          </FormField>
+          <FieldError>{error}</FieldError>
+        </PanelBody>
+        <PanelFooter className="mt-6 flex flex-col gap-3">
           <Button type="submit" className="w-full" disabled={pending}>
             {pending ? "Creating account…" : "Create account"}
           </Button>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-meta text-muted-foreground">
             Already have an account?{" "}
-            <Link
-              href="/sign-in"
-              className="font-medium text-foreground underline-offset-4 hover:underline"
-            >
+            <Link href="/sign-in" className="text-foreground underline-offset-4 hover:underline">
               Sign in
             </Link>
           </p>
-        </CardFooter>
+        </PanelFooter>
       </form>
-    </Card>
+    </Panel>
   );
 }

@@ -1,8 +1,6 @@
-import { CircleAlert, CircleCheck, Info } from "lucide-react";
+import { CircleCheck } from "lucide-react";
+import { Notice } from "@/components/patterns/notice";
 import { flashFromSearchParams } from "@/lib/mailbox-messages";
-import { cn } from "@/lib/utils";
-
-const ICON = { success: CircleCheck, error: CircleAlert, info: Info } as const;
 
 /** Reads searchParams; render inside <Suspense>. */
 export async function MailboxFlash({
@@ -12,19 +10,16 @@ export async function MailboxFlash({
 }) {
   const flash = flashFromSearchParams(await searchParams);
   if (!flash) return null;
-  const Icon = ICON[flash.tone];
+  if (flash.tone === "error") {
+    return (
+      <Notice tone="danger" className="mt-6">
+        <p>{flash.message}</p>
+      </Notice>
+    );
+  }
   return (
-    <div
-      role={flash.tone === "error" ? "alert" : "status"}
-      className={cn(
-        "mt-6 flex items-start gap-2.5 rounded-lg border px-3.5 py-3 text-sm",
-        flash.tone === "error" && "border-destructive/40 bg-destructive/5 text-destructive",
-        flash.tone === "success" && "border-border bg-muted/50",
-        flash.tone === "info" && "border-border bg-muted/50",
-      )}
-    >
-      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
+    <Notice tone="info" icon={flash.tone === "success" ? CircleCheck : undefined} className="mt-6">
       <p>{flash.message}</p>
-    </div>
+    </Notice>
   );
 }

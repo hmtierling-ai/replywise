@@ -32,16 +32,16 @@ export function UserMenu({ name, email }: { name: string; email: string }) {
           aria-label="Account menu"
           className="w-full justify-start gap-2 px-1.5"
         >
-          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-medium">
+          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-label">
             {initialsFor(name)}
           </span>
-          <span className="truncate text-sm">{name}</span>
+          <span className="truncate text-body">{name}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
         <DropdownMenuLabel className="font-normal">
-          <div className="text-sm font-medium">{name}</div>
-          <div className="truncate text-xs text-muted-foreground">{email}</div>
+          <div className="text-body">{name}</div>
+          <div className="truncate text-meta text-muted-foreground">{email}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => void signOut()}>

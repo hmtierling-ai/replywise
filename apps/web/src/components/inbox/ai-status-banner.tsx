@@ -1,5 +1,6 @@
 import { getAiCredentialSummary, getPrioritization } from "@replywise/db";
 import Link from "next/link";
+import { Notice } from "@/components/patterns/notice";
 import { requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 
@@ -14,16 +15,13 @@ export async function AiStatusBanner() {
   if (prioritization !== "ai" || credential?.status === "valid") return null;
   const rejected = credential?.status === "invalid";
   return (
-    <p
-      role="status"
-      className="mx-4 mt-4 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm sm:mx-6"
-    >
+    <Notice tone="warning" className="mx-4 mt-4 sm:mx-6">
       {rejected
         ? "Anthropic rejected your API key, so classification is paused. "
         : "Add your Anthropic API key to sort mail into Urgent, Important, Needs Reply, Informational and Low Priority. "}
       <Link href="/settings/ai" className="font-medium underline underline-offset-4">
         {rejected ? "Update key" : "Add key"}
       </Link>
-    </p>
+    </Notice>
   );
 }

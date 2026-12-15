@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import { trashThreadsAction } from "@/app/(app)/thread/trash-actions";
 import { useRowsSelected } from "@/components/inbox/reading-pane-context";
+import { FieldError } from "@/components/patterns/field-error";
 import { Button } from "@/components/ui/button";
 import { useKeyShortcut } from "@/lib/keyboard";
 import { lastListPath } from "@/lib/last-list";
@@ -57,7 +58,7 @@ export function DeleteThreadButton({
     <div className="flex flex-col items-end gap-1">
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         disabled={!canTrash || busy}
         aria-describedby={canTrash ? undefined : "trash-reconnect-hint"}
@@ -69,16 +70,12 @@ export function DeleteThreadButton({
         <Link
           id="trash-reconnect-hint"
           href="/settings/mailboxes"
-          className="text-xs text-muted-foreground underline underline-offset-4"
+          className="text-meta text-muted-foreground underline underline-offset-4"
         >
           {RECONNECT_TO_DELETE}
         </Link>
       )}
-      {error ? (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <FieldError>{error}</FieldError> : null}
     </div>
   );
 }

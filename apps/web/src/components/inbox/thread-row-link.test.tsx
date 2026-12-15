@@ -18,7 +18,7 @@ describe("ThreadRowLink", () => {
   it("opens the thread in the pane and keeps the search", () => {
     render(
       <ThreadRowLink threadId="t1" unread={false}>
-        Row
+        {() => "Row"}
       </ThreadRowLink>,
     );
     const link = screen.getByRole("link", { name: "Row" });
@@ -30,7 +30,7 @@ describe("ThreadRowLink", () => {
     nav.search = "q=bill&open=t1";
     render(
       <ThreadRowLink threadId="t1" unread>
-        Row
+        {() => "Row"}
       </ThreadRowLink>,
     );
     const link = screen.getByRole("link", { name: "Row" });
