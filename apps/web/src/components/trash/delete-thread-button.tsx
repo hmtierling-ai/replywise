@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import { trashThreadsAction } from "@/app/(app)/thread/trash-actions";
+import { useRowsSelected } from "@/components/inbox/reading-pane-context";
 import { Button } from "@/components/ui/button";
 import { useKeyShortcut } from "@/lib/keyboard";
 import { lastListPath } from "@/lib/last-list";
+import { openHref } from "@/lib/reading-pane";
 import { RECONNECT_TO_DELETE, TRASH_FAILURE_TEXT } from "@/lib/trash-messages";
 import { useTrashToast } from "./trash-toast";
 
@@ -14,11 +16,16 @@ import { useTrashToast } from "./trash-toast";
 export function DeleteThreadButton({
   threadId,
   canTrash,
+  pane,
 }: {
   threadId: string;
   canTrash: boolean;
+  pane?: { nextId: string | null };
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams().toString();
+  const rowsSelected = useRowsSelected();
   const { showTrashResult } = useTrashToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,15 +42,15 @@ export function DeleteThreadButton({
         return;
       }
       showTrashResult(result);
-      router.push(lastListPath());
+      router.push(pane ? openHref(pathname, search, pane.nextId) : lastListPath());
     } catch {
       setError(TRASH_FAILURE_TEXT.gmail_error);
     } finally {
       setBusy(false);
     }
-  }, [canTrash, busy, threadId, showTrashResult, router]);
+  }, [canTrash, busy, threadId, showTrashResult, router, pane, pathname, search]);
 
-  useKeyShortcut("#", () => void remove(), canTrash);
+  useKeyShortcut("#", () => void remove(), canTrash && !rowsSelected);
 
   return (
     <div className="flex flex-col items-end gap-1">
