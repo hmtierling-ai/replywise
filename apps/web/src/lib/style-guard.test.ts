@@ -30,7 +30,6 @@ const ALLOWED: Record<string, string> = {};
 
 /** Not migrated yet (Tasks 6–10 remove entries; Task 11 deletes this set). */
 const PENDING = new Set<string>([
-  "app/(app)/search/page.tsx",
   "app/(app)/settings/ai/page.tsx",
   "app/(app)/settings/mailboxes/page.tsx",
   "app/(app)/settings/page.tsx",
@@ -46,7 +45,6 @@ const PENDING = new Set<string>([
   "components/inbox/empty-inbox.tsx",
   "components/inbox/other-tabs.tsx",
   "components/inbox/pane-back-link.tsx",
-  "components/inbox/thread-list.tsx",
   "components/inbox/thread-pane.tsx",
   "components/mailboxes/connect-buttons.tsx",
   "components/mailboxes/flash.tsx",

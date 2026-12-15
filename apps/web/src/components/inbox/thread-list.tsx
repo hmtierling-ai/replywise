@@ -13,11 +13,12 @@ import {
 import Link from "next/link";
 import { connection } from "next/server";
 import { CategoryBadge } from "@/components/inbox/category-badge";
-import { EmptyInbox } from "@/components/inbox/empty-inbox";
 import { OTHER_TAB_TEXT } from "@/components/inbox/other-tabs";
 import { ReadingPane } from "@/components/inbox/reading-pane";
 import { ThreadRowLink } from "@/components/inbox/thread-row-link";
 import { LocalTime } from "@/components/local-time";
+import { EmptyState } from "@/components/patterns/empty-state";
+import { ListRow } from "@/components/patterns/list-row";
 import { RowCheckbox, ThreadSelection } from "@/components/trash/thread-selection";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -90,7 +91,9 @@ export async function ThreadList({
   const mailboxes = await listMailAccounts(db, user.id);
   if (mailboxes.length === 0) {
     return (
-      <EmptyInbox
+      <EmptyState
+        headingAs="h1"
+        framed
         title="No mailboxes connected"
         description="Connect Gmail and Replywise will bring in your last 30 days of mail and sort it by what needs you."
         action={
@@ -120,11 +123,13 @@ export async function ThreadList({
 /** The list's empty copy (unchanged from M8): view-specific, else the inbox sync states. */
 function renderEmptyState(view: ThreadListView, mailboxes: MailAccountSummary[]) {
   const empty = emptyView(view);
-  if (empty) return <EmptyInbox title={empty.title} description={empty.description} />;
+  if (empty)
+    return <EmptyState headingAs="h1" framed title={empty.title} description={empty.description} />;
   const state = emptyInboxState(mailboxes);
   if (state === "syncing") {
     return (
-      <EmptyInbox
+      <EmptyState
+        headingAs="h1"
         title="Syncing your inbox…"
         description="Replywise is bringing in the last 30 days of mail. This usually takes a few minutes."
       />
@@ -132,7 +137,8 @@ function renderEmptyState(view: ThreadListView, mailboxes: MailAccountSummary[])
   }
   if (state === "needs_attention") {
     return (
-      <EmptyInbox
+      <EmptyState
+        headingAs="h1"
         title="Your mailbox needs attention"
         description="Replywise can't sync right now. Check Settings → Mailboxes."
         action={
@@ -144,7 +150,9 @@ function renderEmptyState(view: ThreadListView, mailboxes: MailAccountSummary[])
     );
   }
   return (
-    <EmptyInbox
+    <EmptyState
+      headingAs="h1"
+      framed
       title="You're all caught up"
       description="There is nothing in your inbox right now."
     />
@@ -183,59 +191,38 @@ export function ThreadRows({
               threadId={thread.id}
               unread={thread.isUnread}
               className={cn(
-                "flex min-w-0 flex-1 flex-col gap-0.5 py-3 pr-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:pr-6",
+                "flex min-w-0 flex-1 flex-col gap-0.5 py-3 pr-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-inset sm:pr-6",
                 // Rows without a checkbox (not Gmail) keep the list's usual left padding.
                 trashableBoxes.has(thread.mailAccountId) || reconnectBoxes.has(thread.mailAccountId)
                   ? "pl-3"
                   : "pl-4 sm:pl-6",
               )}
             >
-              <div className="flex items-baseline gap-3">
-                {thread.isUnread ? (
-                  <span
-                    role="img"
-                    className="size-2 shrink-0 rounded-full bg-primary"
-                    aria-label="Unread"
-                  />
-                ) : null}
-                <span
-                  className={cn(
-                    "min-w-0 flex-1 truncate text-sm",
-                    thread.isUnread && "font-semibold",
-                  )}
-                >
-                  {formatParticipants(thread.participants, ownEmails)}
-                </span>
-                {thread.category ? <CategoryBadge category={thread.category} /> : null}
-                {"location" in thread ? (
-                  <Chip variant="outline">{LOCATION_TEXT[thread.location]}</Chip>
-                ) : null}
-                <LocalTime
-                  iso={thread.lastMessageAt.toISOString()}
-                  serverText={formatThreadTime(thread.lastMessageAt, now)}
-                  className="shrink-0 text-xs text-muted-foreground"
+              {(open) => (
+                <ListRow
+                  open={open}
+                  unread={thread.isUnread}
+                  sender={formatParticipants(thread.participants, ownEmails)}
+                  subject={thread.subject || "(no subject)"}
+                  count={thread.messageCount}
+                  time={
+                    <LocalTime
+                      iso={thread.lastMessageAt.toISOString()}
+                      serverText={formatThreadTime(thread.lastMessageAt, now)}
+                    />
+                  }
+                  snippet={thread.snippet}
+                  reason={thread.reasons?.[0]}
+                  chips={
+                    <>
+                      {thread.category ? <CategoryBadge category={thread.category} /> : null}
+                      {"location" in thread ? (
+                        <Chip variant="outline">{LOCATION_TEXT[thread.location]}</Chip>
+                      ) : null}
+                    </>
+                  }
                 />
-              </div>
-              <p
-                className={cn(
-                  "truncate text-sm",
-                  thread.isUnread ? "font-medium" : "text-foreground/90",
-                )}
-              >
-                {thread.subject || "(no subject)"}
-                {thread.messageCount > 1 ? (
-                  <span className="ml-1.5 text-xs text-muted-foreground">
-                    {thread.messageCount}
-                  </span>
-                ) : null}
-              </p>
-              <p className="truncate text-sm text-muted-foreground">{thread.snippet}</p>
-              {thread.reasons?.[0] ? (
-                <p className="truncate text-xs text-muted-foreground">
-                  <span className="sr-only">Why: </span>
-                  {thread.reasons[0]}
-                </p>
-              ) : null}
+              )}
             </ThreadRowLink>
           </li>
         ))}

@@ -1,0 +1,61 @@
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+/** Content of a thread row (spec M10 §2.2): default, unread, open (inverted) states. */
+export function ListRow({
+  open,
+  unread,
+  sender,
+  subject,
+  count,
+  time,
+  snippet,
+  reason,
+  chips,
+}: {
+  open: boolean;
+  unread: boolean;
+  sender: ReactNode;
+  subject: ReactNode;
+  count?: number;
+  time: ReactNode;
+  snippet?: ReactNode;
+  reason?: ReactNode;
+  chips?: ReactNode;
+}) {
+  const secondary = open ? "text-primary-foreground/70" : "text-muted-foreground";
+  return (
+    <>
+      <div className="flex items-baseline gap-3">
+        {unread ? (
+          <span
+            role="img"
+            aria-label="Unread"
+            className={cn(
+              "size-2 shrink-0 rounded-full",
+              open ? "bg-primary-foreground" : "bg-accent",
+            )}
+          />
+        ) : null}
+        <span className={cn("min-w-0 flex-1 truncate text-body", unread && "font-medium")}>
+          {sender}
+        </span>
+        {chips}
+        <span className={cn("shrink-0 text-label", secondary)}>{time}</span>
+      </div>
+      <p className={cn("truncate text-body", unread && "font-medium")}>
+        {subject}
+        {count && count > 1 ? (
+          <span className={cn("ml-1.5 text-label", secondary)}>{count}</span>
+        ) : null}
+      </p>
+      {snippet ? <p className={cn("truncate text-meta", secondary)}>{snippet}</p> : null}
+      {reason ? (
+        <p className={cn("truncate text-meta", secondary)}>
+          <span className="sr-only">Why: </span>
+          {reason}
+        </p>
+      ) : null}
+    </>
+  );
+}

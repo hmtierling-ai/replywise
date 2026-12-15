@@ -16,7 +16,7 @@ export function ThreadRowLink({
   threadId: string;
   unread: boolean;
   className?: string;
-  children: ReactNode;
+  children: (open: boolean) => ReactNode;
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
@@ -26,9 +26,9 @@ export function ThreadRowLink({
       href={openHref(pathname, params.toString(), threadId)}
       data-unread={unread ? "true" : "false"}
       aria-current={active ? "true" : undefined}
-      className={cn(className, active && "bg-muted")}
+      className={cn(className, active ? "bg-primary text-primary-foreground" : "hover:bg-hover")}
     >
-      {children}
+      {children(active)}
     </Link>
   );
 }
