@@ -33,15 +33,9 @@ const PENDING = new Set<string>([
   "app/(app)/settings/ai/page.tsx",
   "app/(app)/settings/mailboxes/page.tsx",
   "app/(app)/settings/page.tsx",
-  "components/inbox/ai-status-banner.tsx",
-  "components/inbox/empty-inbox.tsx",
-  "components/inbox/other-tabs.tsx",
-  "components/inbox/pane-back-link.tsx",
-  "components/inbox/thread-pane.tsx",
   "components/mailboxes/connect-buttons.tsx",
   "components/mailboxes/flash.tsx",
   "components/mailboxes/mailbox-list.tsx",
-  "components/search/gmail-search.tsx",
   "components/settings/ai-settings.tsx",
   "components/settings/writing-settings.tsx",
   "components/thread/ai-limit-alert.tsx",
@@ -53,9 +47,6 @@ const PENDING = new Set<string>([
   "components/thread/send-countdown.tsx",
   "components/thread/summary-panel.tsx",
   "components/thread/thread-view.tsx",
-  "components/trash/delete-thread-button.tsx",
-  "components/trash/thread-selection.tsx",
-  "components/trash/trash-toast.tsx",
 ]);
 
 function screens(): string[] {

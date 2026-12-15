@@ -1,23 +1,12 @@
-import { Inbox } from "lucide-react";
+import { Mail } from "lucide-react";
+import { EmptyState } from "@/components/patterns/empty-state";
 import { ThreadView } from "@/components/thread/thread-view";
 import { requireUser } from "@/lib/auth";
 import { loadThreadViewProps } from "@/lib/thread-view-data";
 
-function PaneMessage({ title, description }: { title: string; description?: string }) {
-  return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-6 py-24 text-center">
-      <div className="grid size-10 place-items-center rounded-full bg-muted">
-        <Inbox className="size-5 text-muted-foreground" aria-hidden />
-      </div>
-      <h2 className="text-base font-semibold tracking-tight">{title}</h2>
-      {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
-    </div>
-  );
-}
-
 /** Right column with nothing opened (spec M9 §1). */
 export function EmptyPane() {
-  return <PaneMessage title="Select an email to read" />;
+  return <EmptyState icon={Mail} title="Select an email to read" headingAs="h2" />;
 }
 
 export function PaneSkeleton() {
@@ -39,8 +28,9 @@ export async function ThreadPane({
   const props = await loadThreadViewProps(user.id, threadId);
   if (!props) {
     return (
-      <PaneMessage
+      <EmptyState
         title="This email could not be found"
+        headingAs="h2"
         description="It may have been deleted or belong to another account."
       />
     );

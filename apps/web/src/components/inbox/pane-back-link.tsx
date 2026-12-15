@@ -8,7 +8,7 @@ import { openHref } from "@/lib/reading-pane";
 export function PaneBackLink() {
   const href = openHref(usePathname(), useSearchParams().toString(), null);
   return (
-    <Link href={href} className="text-sm text-muted-foreground hover:text-foreground lg:hidden">
+    <Link href={href} className="text-label text-muted-foreground hover:text-foreground lg:hidden">
       ← Back
     </Link>
   );

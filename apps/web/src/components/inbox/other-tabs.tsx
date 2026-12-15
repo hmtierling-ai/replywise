@@ -25,10 +25,10 @@ export function OtherTabs({ active }: { active: OtherTab | null }) {
           href={chip.href}
           aria-current={chip.current ? "page" : undefined}
           className={cn(
-            "rounded-full border border-border px-3 py-1 text-xs",
+            "border-b-2 px-3 py-2 text-label",
             chip.current
-              ? "bg-foreground text-background"
-              : "text-muted-foreground hover:text-foreground",
+              ? "border-accent text-foreground"
+              : "border-transparent text-muted-foreground hover:text-foreground",
           )}
         >
           {chip.label}

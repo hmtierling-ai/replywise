@@ -6,6 +6,7 @@ import {
   importGmailThreadAction,
   searchGmailAction,
 } from "@/app/(app)/search/actions";
+import { FieldError } from "@/components/patterns/field-error";
 import { Button } from "@/components/ui/button";
 import { GMAIL_SEARCH_ERRORS } from "@/lib/search-messages";
 
@@ -72,17 +73,13 @@ function MailboxSearch({
         </Button>
       </div>
       {pending ? (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-meta text-muted-foreground">
           Working with Gmail…
         </p>
       ) : null}
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <FieldError>{error}</FieldError> : null}
       {hits !== null && hits.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No Gmail results.</p>
+        <p className="text-meta text-muted-foreground">No Gmail results.</p>
       ) : null}
       {hits && hits.length > 0 ? (
         <ul
@@ -95,11 +92,11 @@ function MailboxSearch({
               className="flex items-start justify-between gap-3 px-3 py-2"
             >
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{hit.subject || "(no subject)"}</p>
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="truncate text-body font-medium">{hit.subject || "(no subject)"}</p>
+                <p className="truncate text-label text-muted-foreground">
                   {hit.from} · {new Date(hit.date).toLocaleDateString()}
                 </p>
-                <p className="truncate text-sm text-muted-foreground">{hit.snippet}</p>
+                <p className="truncate text-meta text-muted-foreground">{hit.snippet}</p>
               </div>
               {hit.localThreadId ? (
                 <Button asChild size="sm" variant="ghost">

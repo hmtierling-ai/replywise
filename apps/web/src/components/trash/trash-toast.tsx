@@ -110,13 +110,15 @@ export function TrashToastProvider({ children }: { children: ReactNode }) {
           aria-live="off"
           className="fixed inset-x-0 bottom-4 z-50 flex justify-center px-4"
         >
-          <div className="flex items-center gap-3 rounded-md border border-border bg-background px-4 py-2 text-sm shadow-lg">
-            <span>{toast.message}</span>
+          <div className="flex items-center gap-3 rounded-md bg-primary px-4 py-2 text-primary-foreground shadow-overlay">
+            <span className="text-body">{toast.message}</span>
             {toast.undoIds.length > 0 ? (
               <Button
                 type="button"
                 size="sm"
-                variant="secondary"
+                variant="ghost"
+                // The toast sits on the inverted surface, so the ghost button needs inverted colors.
+                className="text-primary-foreground hover:bg-primary-foreground/10"
                 disabled={undoing}
                 onClick={() => void undo(toast.undoIds)}
               >
