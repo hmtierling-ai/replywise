@@ -49,7 +49,11 @@ async function SearchContent({
     <>
       <SearchBox defaultValue={q} />
       {searchable ? (
-        <ReadingPane list={list} openId={openId} rowIds={results.map((thread) => thread.id)} />
+        results.length === 0 && !openId ? (
+          list
+        ) : (
+          <ReadingPane list={list} openId={openId} rowIds={results.map((thread) => thread.id)} />
+        )
       ) : (
         <p className="px-4 py-4 text-sm text-muted-foreground sm:px-6">
           Type at least 2 characters to search subjects, senders and previews.
