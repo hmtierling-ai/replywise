@@ -28,7 +28,7 @@ export function ReadingPane({
         <section
           aria-label="Threads"
           className={cn(
-            "min-w-0 lg:overflow-y-auto lg:border-r lg:border-border",
+            "relative min-w-0 lg:overflow-y-auto lg:border-r lg:border-border",
             openId && "hidden lg:block",
           )}
         >
@@ -36,7 +36,7 @@ export function ReadingPane({
         </section>
         <section
           aria-label="Reading pane"
-          className={cn("min-w-0 lg:overflow-y-auto", !openId && "hidden lg:block")}
+          className={cn("relative min-w-0 lg:overflow-y-auto", !openId && "hidden lg:block")}
         >
           {openId ? (
             <Suspense key={openId} fallback={<PaneSkeleton />}>
