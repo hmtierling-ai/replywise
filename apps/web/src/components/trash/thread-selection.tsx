@@ -13,9 +13,11 @@ import {
   useState,
 } from "react";
 import { trashThreadsAction } from "@/app/(app)/thread/trash-actions";
+import { useReportSelection } from "@/components/inbox/reading-pane-context";
 import { Button } from "@/components/ui/button";
 import { useKeyShortcut } from "@/lib/keyboard";
 import { rememberListPath } from "@/lib/last-list";
+import { openHref } from "@/lib/reading-pane";
 import { RECONNECT_TO_DELETE, TRASH_FAILURE_TEXT } from "@/lib/trash-messages";
 import { useTrashToast } from "./trash-toast";
 
@@ -58,7 +60,8 @@ export function ThreadSelection({
   const [busy, setBusy] = useState(false);
   const pathname = usePathname();
   const query = useSearchParams().toString();
-  const listPath = query ? `${pathname}?${query}` : pathname;
+  // Opening a thread in the pane (`open`) is not a new list: keep the selection.
+  const listPath = openHref(pathname, query, null);
 
   // Also on in-place navigation (e.g. another Other tab): remember it, start a fresh selection.
   useEffect(() => {
@@ -83,6 +86,8 @@ export function ThreadSelection({
     },
     [trashable],
   );
+
+  useReportSelection(selected.size);
 
   const deleteSelected = useCallback(async () => {
     const ids = [...selected].slice(0, TRASH_MAX_THREADS);

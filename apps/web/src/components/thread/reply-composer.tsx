@@ -8,6 +8,8 @@ import {
 import { editFailedSendAction } from "@/app/(app)/thread/[id]/send-actions";
 import { LocalTime } from "@/components/local-time";
 import { GenerateForm } from "@/components/thread/generate-form";
+import { PlaceholderEditor } from "@/components/thread/placeholder-editor";
+import { PlaceholderScope } from "@/components/thread/placeholder-scope";
 import { SendControls } from "@/components/thread/send-controls";
 import { SendCountdown } from "@/components/thread/send-countdown";
 import { Button } from "@/components/ui/button";
@@ -190,83 +192,89 @@ function DraftItem({
     return <FailedSendItem draft={draft} threadId={threadId} />;
   }
   return (
-    <form className="flex flex-col gap-2">
-      <input type="hidden" name="draftId" value={draft.id} />
-      <input type="hidden" name="threadId" value={threadId} />
-      <label htmlFor={`draft-body-${draft.id}`} className="sr-only">
-        Reply draft
-      </label>
-      <textarea
-        id={`draft-body-${draft.id}`}
-        name="body"
-        defaultValue={draft.body ?? ""}
-        rows={10}
-        maxLength={20000}
-        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-      />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="submit"
-          size="sm"
-          variant="outline"
-          disabled={draft.saving}
-          formAction={saveDraftEditAction}
-        >
-          Save edits
-        </Button>
-        <Button type="submit" size="sm" disabled={draft.saving} formAction={saveDraftToGmailAction}>
-          {draft.providerDraftId ? "Update Gmail draft" : "Save to Gmail"}
-        </Button>
-        {draft.sendPreview && draft.body !== null ? (
-          <SendControls
-            draftId={draft.id}
-            savedBody={draft.body}
-            to={draft.sendPreview.to}
-            subject={draft.sendPreview.subject}
+    <PlaceholderScope>
+      <form className="flex flex-col gap-2">
+        <input type="hidden" name="draftId" value={draft.id} />
+        <input type="hidden" name="threadId" value={threadId} />
+        <label htmlFor={`draft-body-${draft.id}`} className="sr-only">
+          Reply draft
+        </label>
+        <PlaceholderEditor
+          id={`draft-body-${draft.id}`}
+          name="body"
+          defaultValue={draft.body ?? ""}
+          rows={10}
+          maxLength={20000}
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="submit"
+            size="sm"
+            variant="outline"
             disabled={draft.saving}
-          />
-        ) : null}
-        <Button
-          type="submit"
-          size="sm"
-          variant="ghost"
-          disabled={draft.saving}
-          formAction={discardDraftAction}
-        >
-          Discard
-        </Button>
-      </div>
-      {draft.error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {generationError(draft.error ?? "internal")}
-        </p>
-      ) : null}
-      <p className="text-xs text-muted-foreground">
-        Your signature is added when saving or sending. "Send…" asks you to confirm and gives you 10
-        seconds to undo; nothing is ever sent automatically.
-      </p>
-      <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
-        {draft.saving ? (
-          <span role="status">Saving to Gmail…</span>
-        ) : draft.savedAt ? (
-          <span>
-            Saved to Gmail{" "}
-            <LocalTime
-              iso={draft.savedAt.toISOString()}
-              serverText={formatThreadTime(draft.savedAt, now)}
+            formAction={saveDraftEditAction}
+          >
+            Save edits
+          </Button>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={draft.saving}
+            formAction={saveDraftToGmailAction}
+          >
+            {draft.providerDraftId ? "Update Gmail draft" : "Save to Gmail"}
+          </Button>
+          {draft.sendPreview && draft.body !== null ? (
+            <SendControls
+              draftId={draft.id}
+              savedBody={draft.body}
+              to={draft.sendPreview.to}
+              subject={draft.sendPreview.subject}
+              disabled={draft.saving}
             />
-          </span>
+          ) : null}
+          <Button
+            type="submit"
+            size="sm"
+            variant="ghost"
+            disabled={draft.saving}
+            formAction={discardDraftAction}
+          >
+            Discard
+          </Button>
+        </div>
+        {draft.error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {generationError(draft.error ?? "internal")}
+          </p>
         ) : null}
-        <a
-          href={`https://mail.google.com/mail/u/?authuser=${encodeURIComponent(mailboxEmail)}#drafts`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline underline-offset-4"
-        >
-          Open Gmail drafts
-        </a>
-      </p>
-    </form>
+        <p className="text-xs text-muted-foreground">
+          Your signature is added when saving or sending. "Send…" asks you to confirm and gives you
+          10 seconds to undo; nothing is ever sent automatically.
+        </p>
+        <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+          {draft.saving ? (
+            <span role="status">Saving to Gmail…</span>
+          ) : draft.savedAt ? (
+            <span>
+              Saved to Gmail{" "}
+              <LocalTime
+                iso={draft.savedAt.toISOString()}
+                serverText={formatThreadTime(draft.savedAt, now)}
+              />
+            </span>
+          ) : null}
+          <a
+            href={`https://mail.google.com/mail/u/?authuser=${encodeURIComponent(mailboxEmail)}#drafts`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-4"
+          >
+            Open Gmail drafts
+          </a>
+        </p>
+      </form>
+    </PlaceholderScope>
   );
 }
 

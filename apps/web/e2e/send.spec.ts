@@ -114,3 +114,28 @@ test("Outlook drafts offer no Send", async ({ page }) => {
   await expect(composer.getByRole("textbox", { name: "Reply draft" })).toBeVisible();
   await expect(composer.getByRole("button", { name: "Send…" })).toHaveCount(0);
 });
+
+test("a draft with [placeholders] cannot be sent until they are filled in", async ({ page }) => {
+  const { email, threadId } = await setup(page);
+  await withSeed((seed) =>
+    seed.draft(email, threadId, { status: "generated", body: "Hi Ada,\n\nSigned by [date]." }),
+  );
+  await page.goto(`/thread/${threadId}`);
+  const composer = page.getByRole("region", { name: "Reply" });
+  await expect(composer.getByText("1 field to fill in: [date]")).toBeVisible();
+  await expect(composer.getByRole("button", { name: "Send…" })).toBeDisabled();
+  await expect(composer.getByText("Fill in [date] before sending")).toBeVisible();
+
+  await composer.getByRole("textbox", { name: "Reply draft" }).fill("Hi Ada,\n\nSigned by Friday.");
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().includes(`/thread/${threadId}`) && r.ok(),
+  );
+  await composer.getByRole("button", { name: "Save edits" }).click();
+  await saved;
+  await page.reload();
+  const reloaded = page.getByRole("region", { name: "Reply" });
+  await reloaded.getByRole("button", { name: "Send…" }).click();
+  await expect(
+    page.getByRole("alertdialog").getByRole("button", { name: "Send now" }),
+  ).toBeVisible();
+});

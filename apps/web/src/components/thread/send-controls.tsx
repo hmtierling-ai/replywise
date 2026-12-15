@@ -1,7 +1,9 @@
 "use client";
+import { findPlaceholders } from "@replywise/core";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { scheduleSendAction } from "@/app/(app)/thread/[id]/send-actions";
+import { useLivePlaceholders } from "@/components/thread/placeholder-scope";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -15,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { normalizeBody } from "@/lib/draft-body";
 import { sendActionError } from "@/lib/draft-messages";
+import { fillBeforeSendingText } from "@/lib/placeholder-messages";
 
 const PREVIEW_CHARS = 300;
 
@@ -40,6 +43,11 @@ export function SendControls({
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // Spec M9 §2: the live editor text when inside a PlaceholderScope, else the saved body.
+  const live = useLivePlaceholders();
+  const left = live ?? findPlaceholders(savedBody);
+  const savedLeft = findPlaceholders(savedBody);
+  const blockId = `send-block-${draftId}`;
 
   function onOpenChange(next: boolean) {
     if (next) {
@@ -59,10 +67,20 @@ export function SendControls({
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogTrigger asChild>
-        <Button type="button" size="sm" disabled={disabled}>
+        <Button
+          type="button"
+          size="sm"
+          disabled={disabled || left.length > 0}
+          aria-describedby={left.length > 0 ? blockId : undefined}
+        >
           {label}
         </Button>
       </AlertDialogTrigger>
+      {left.length > 0 ? (
+        <span id={blockId} className="text-xs text-amber-700 dark:text-amber-400">
+          {fillBeforeSendingText(left)}
+        </span>
+      ) : null}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Send this reply?</AlertDialogTitle>
@@ -74,6 +92,10 @@ export function SendControls({
         {dirty ? (
           <p role="alert" className="text-sm text-destructive">
             You have unsaved edits. Click "Save edits" first, then send.
+          </p>
+        ) : savedLeft.length > 0 ? (
+          <p role="alert" className="text-sm text-destructive">
+            {fillBeforeSendingText(savedLeft)}
           </p>
         ) : (
           <div className="flex flex-col gap-2 text-sm">
@@ -95,7 +117,7 @@ export function SendControls({
         ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
-          {dirty ? null : (
+          {dirty || savedLeft.length > 0 ? null : (
             <Button
               type="button"
               disabled={pending}

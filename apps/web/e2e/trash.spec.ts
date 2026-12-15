@@ -126,3 +126,42 @@ test("a Gmail mailbox without gmail.modify explains how to allow deleting", asyn
   await expect(page.getByRole("status").filter({ hasText: "Moved to Trash" })).toHaveCount(0);
   expect(fake.trashed).toEqual([]);
 });
+
+test("Delete in the reading pane opens the next thread", async ({ page }) => {
+  const email = await signUp(page);
+  const ids = await withSeed(async (seed) => {
+    const box = await seed.gmailMailbox(email);
+    const first = await seed.thread(box, {
+      subject: "Pane newest",
+      snippet: "one",
+      text: "One",
+      providerThreadId: "gm-pane-1",
+      at: new Date(Date.now() - 60_000),
+    });
+    const second = await seed.thread(box, {
+      subject: "Pane older",
+      snippet: "two",
+      text: "Two",
+      providerThreadId: "gm-pane-2",
+      at: new Date(Date.now() - 120_000),
+    });
+    return { first, second };
+  });
+  await page.goto("/inbox");
+  const threads = page.getByRole("region", { name: "Threads" });
+  const pane = page.getByRole("region", { name: "Reading pane" });
+  await expect(pane.getByText("Select an email to read")).toBeVisible();
+
+  await threads.getByRole("link", { name: /Pane newest/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/inbox\\?open=${ids.first}$`));
+  await expect(pane.getByRole("heading", { name: "Pane newest" })).toBeVisible();
+  await expect(threads.getByRole("link", { name: /Pane newest/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+
+  await pane.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/inbox\\?open=${ids.second}$`));
+  await expect(pane.getByRole("heading", { name: "Pane older" })).toBeVisible();
+  await expect.poll(() => fake.trashed).toEqual(["gm-pane-1"]);
+});

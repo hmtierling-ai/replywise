@@ -65,7 +65,7 @@ test("opening a thread renders sanitized HTML that cannot run scripts or load tr
 
   await page.goto("/inbox");
   await page.getByRole("link", { name: /Hello from Ada/ }).click();
-  await expect(page).toHaveURL(/\/thread\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/inbox\?open=[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Hello from Ada" })).toBeVisible();
   const frame = page.frameLocator('iframe[title="Email content"]');
   await expect(frame.getByText("Hi there")).toBeVisible();

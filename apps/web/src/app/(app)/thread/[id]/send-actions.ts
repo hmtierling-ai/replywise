@@ -1,5 +1,6 @@
 "use server";
 
+import { findPlaceholders } from "@replywise/core";
 import { aad } from "@replywise/crypto";
 import {
   countRecentSends,
@@ -72,6 +73,9 @@ export async function scheduleSendAction(input: {
     return fail("not_sendable");
   }
   if (stored !== normalizeBody(input.expectedBody)) return fail("draft_changed");
+  // Spec M9 §2: a reply with "[date]"-style placeholders left is never scheduled. The signature
+  // is added later by the worker and is not checked.
+  if (findPlaceholders(stored).length > 0) return fail("placeholders_left");
   const now = new Date();
   const sendAt = new Date(now.getTime() + SEND_DELAY_MS);
   // Only the ciphertext checked above may be scheduled: a save from another tab in between

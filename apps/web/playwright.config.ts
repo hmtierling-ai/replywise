@@ -21,7 +21,11 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
       testIgnore: /responsive\.spec\.ts/,
     },
-    { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /responsive\.spec\.ts/ },
+    {
+      name: "mobile",
+      use: { ...devices["Pixel 7"] },
+      testMatch: /(responsive|reading-pane)\.spec\.ts/,
+    },
   ],
   webServer: {
     // Before the server starts, the command creates (when missing) and migrates replywise_test

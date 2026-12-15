@@ -3,6 +3,7 @@ import type { ThreadInsight, ThreadSummary } from "@replywise/db";
 import type { ThreadView as ThreadViewData } from "@replywise/sync";
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
+import { PaneBackLink } from "@/components/inbox/pane-back-link";
 import { LocalTime } from "@/components/local-time";
 import { InsightPanel } from "@/components/thread/insight-panel";
 import { PendingRefresher } from "@/components/thread/pending-refresher";
@@ -25,6 +26,8 @@ export function ThreadView({
   hasValidKey,
   pending,
   now,
+  variant = "page",
+  nextThreadId = null,
 }: {
   view: ThreadViewData;
   insight: ThreadInsight | null;
@@ -35,14 +38,26 @@ export function ThreadView({
   hasValidKey: boolean;
   pending: boolean;
   now: Date;
+  variant?: "page" | "pane";
+  nextThreadId?: string | null;
 }) {
+  const inPane = variant === "pane";
+  const Heading = inPane ? "h2" : "h1";
   return (
-    <article className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
-      <Link href="/inbox" className="text-sm text-muted-foreground hover:text-foreground">
-        ← All mail
-      </Link>
+    <article
+      className={inPane ? "w-full px-4 py-6 sm:px-6" : "mx-auto w-full max-w-3xl px-4 py-6 sm:px-6"}
+    >
+      {inPane ? (
+        <PaneBackLink />
+      ) : (
+        <Link href="/inbox" className="text-sm text-muted-foreground hover:text-foreground">
+          ← All mail
+        </Link>
+      )}
       <header className="mt-3 flex flex-wrap items-start justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">{view.subject || "(no subject)"}</h1>
+        <Heading className="text-xl font-semibold tracking-tight">
+          {view.subject || "(no subject)"}
+        </Heading>
         {view.mailbox.provider === "gmail" ? (
           <div className="flex flex-wrap items-start gap-3">
             <a
@@ -53,7 +68,11 @@ export function ThreadView({
             >
               Open in Gmail <ExternalLink className="size-3.5" aria-hidden />
             </a>
-            <DeleteThreadButton threadId={view.id} canTrash={view.mailbox.canTrash} />
+            <DeleteThreadButton
+              threadId={view.id}
+              canTrash={view.mailbox.canTrash}
+              {...(inPane ? { pane: { nextId: nextThreadId } } : {})}
+            />
           </div>
         ) : null}
       </header>
