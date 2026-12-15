@@ -67,4 +67,12 @@ describe("SendControls", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send now" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("20 replies");
   });
+
+  it("blocks sending a saved body that still has placeholders", async () => {
+    render(
+      <SendControls draftId="d3" savedBody="Until [date]." to="ada@example.com" subject="Re: Hi" />,
+    );
+    expect(screen.getByRole("button", { name: "Send…" })).toBeDisabled();
+    expect(screen.getByText("Fill in [date] before sending")).toBeInTheDocument();
+  });
 });
