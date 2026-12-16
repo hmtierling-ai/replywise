@@ -18,7 +18,6 @@ import { ReadingPane } from "@/components/inbox/reading-pane";
 import { ThreadRowLink } from "@/components/inbox/thread-row-link";
 import { LocalTime } from "@/components/local-time";
 import { EmptyState } from "@/components/patterns/empty-state";
-import { ListRow } from "@/components/patterns/list-row";
 import { RowCheckbox, ThreadSelection } from "@/components/trash/thread-selection";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -197,33 +196,28 @@ export function ThreadRows({
                   ? "pl-3"
                   : "pl-4 sm:pl-6",
               )}
-            >
-              {(open) => (
-                <ListRow
-                  open={open}
-                  unread={thread.isUnread}
-                  sender={formatParticipants(thread.participants, ownEmails)}
-                  subject={thread.subject || "(no subject)"}
-                  count={thread.messageCount}
-                  time={
-                    <LocalTime
-                      iso={thread.lastMessageAt.toISOString()}
-                      serverText={formatThreadTime(thread.lastMessageAt, now)}
-                    />
-                  }
-                  snippet={thread.snippet}
-                  reason={thread.reasons?.[0]}
-                  chips={
-                    <>
-                      {thread.category ? <CategoryBadge category={thread.category} /> : null}
-                      {"location" in thread ? (
-                        <Chip variant="outline">{LOCATION_TEXT[thread.location]}</Chip>
-                      ) : null}
-                    </>
-                  }
-                />
-              )}
-            </ThreadRowLink>
+              row={{
+                sender: formatParticipants(thread.participants, ownEmails),
+                subject: thread.subject || "(no subject)",
+                count: thread.messageCount,
+                time: (
+                  <LocalTime
+                    iso={thread.lastMessageAt.toISOString()}
+                    serverText={formatThreadTime(thread.lastMessageAt, now)}
+                  />
+                ),
+                snippet: thread.snippet,
+                reason: thread.reasons?.[0],
+                chips: (
+                  <>
+                    {thread.category ? <CategoryBadge category={thread.category} /> : null}
+                    {"location" in thread ? (
+                      <Chip variant="outline">{LOCATION_TEXT[thread.location]}</Chip>
+                    ) : null}
+                  </>
+                ),
+              }}
+            />
           </li>
         ))}
       </ul>

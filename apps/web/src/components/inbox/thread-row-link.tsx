@@ -2,22 +2,26 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
-import { listRowFrameClass } from "@/components/patterns/list-row";
+import type { ComponentProps } from "react";
+import { ListRow, listRowFrameClass } from "@/components/patterns/list-row";
 import { OPEN_PARAM, openHref } from "@/lib/reading-pane";
 import { cn } from "@/lib/utils";
+
+/** Row content, minus the open state this link derives from the URL. Only data and elements: a
+ * server component renders this client component, so no functions may cross (no render props). */
+export type ThreadRowContent = Omit<ComponentProps<typeof ListRow>, "open" | "unread">;
 
 /** A list row: opens the thread in the reading pane (`?open=<id>`, spec M9 §1). */
 export function ThreadRowLink({
   threadId,
   unread,
   className,
-  children,
+  row,
 }: {
   threadId: string;
   unread: boolean;
   className?: string;
-  children: (open: boolean) => ReactNode;
+  row: ThreadRowContent;
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
@@ -29,7 +33,7 @@ export function ThreadRowLink({
       aria-current={active ? "true" : undefined}
       className={cn(className, listRowFrameClass({ open: active }))}
     >
-      {children(active)}
+      <ListRow {...row} open={active} unread={unread} />
     </Link>
   );
 }
