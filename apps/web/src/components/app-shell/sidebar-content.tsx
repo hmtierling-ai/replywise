@@ -3,6 +3,7 @@
 import type { ThreadViewCounts } from "@replywise/db";
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
+import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buildNavItems, SETTINGS_NAV_ITEM } from "./nav-items";
 import { NavLinks, NavLinksView } from "./nav-links";
@@ -24,20 +25,17 @@ export function SidebarContent({
       <Link
         href="/inbox"
         onClick={onNavigate}
-        className="flex items-center gap-2 px-2.5 text-heading"
+        className="rounded-sm px-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
       >
-        <span
-          aria-hidden
-          className="grid size-6 place-items-center rounded-md bg-primary text-label text-primary-foreground"
-        >
-          R
-        </span>
-        Replywise
+        <BrandMark />
       </Link>
-      <Suspense fallback={<NavLinksView items={PRIMARY} label="Mailbox views" pathname={null} />}>
+      <Suspense
+        fallback={<NavLinksView items={PRIMARY} label="Mailbox views" numbered pathname={null} />}
+      >
         <NavLinks
           items={PRIMARY}
           label="Mailbox views"
+          numbered
           onNavigate={onNavigate}
           {...(counts ? { counts } : {})}
         />
@@ -46,7 +44,7 @@ export function SidebarContent({
         <Suspense fallback={<NavLinksView items={SECONDARY} label="Account" pathname={null} />}>
           <NavLinks items={SECONDARY} label="Account" onNavigate={onNavigate} />
         </Suspense>
-        <div className="flex items-center justify-between gap-2 px-1">
+        <div className="flex items-center justify-between gap-2 border-t border-dashed border-border px-1 pt-3">
           <div className="min-w-0 flex-1">{accountSlot}</div>
           <ThemeToggle />
         </div>

@@ -32,13 +32,14 @@ Live reference: sign in and open `/design-system` (linked from Settings). It sho
 
 ## Color use
 
-- Orange (`accent`, `focus-ring`) only means new, active or focus: unread dot, active nav indicator, focus ring, Urgent chip, warning notice icon. Never decorative.
+- Orange (`accent`, `focus-ring`) only means new, active or focus: unread dot, focus ring, Urgent chip, warning notice icon. Never decorative.
 - `danger` only for errors and destructive actions.
 - `highlight` only for draft placeholders.
 
 ## Components and patterns
 
 - **Button** - `primary` (main action), `secondary`, `ghost` (low emphasis), `danger` (destructive); sizes `sm`, `md`, `icon`.
+- **Navigation** (`components/app-shell/nav-links.tsx`) - an editorial index, no icons: mono numbers 01-08 (decorative, `aria-hidden`), a dotted leader to the count, and the current view inverted (`bg-primary`) like the open thread row. The brand is `BrandMark` (`components/brand-mark.tsx`), used by the sidebar, the mobile header and the auth pages.
 - **Chip** - `neutral`, `accent` (needs attention), `outline`, `danger`; short status tags.
 - **Input / Textarea** - form controls; `aria-invalid` shows the error border.
 - **Panel** (+ Header/Body/Footer) - a bordered surface with optional eyebrow, title and actions.
