@@ -15,6 +15,23 @@ describe("NavLinks", () => {
     expect(screen.getByRole("link", { name: "All mail" })).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("navigation", { name: "Mailbox views" })).toBeInTheDocument();
   });
+
+  it("numbers the views as an index, outside the link names, and inverts the current one", () => {
+    render(<NavLinks items={buildNavItems()} label="Mailbox views" numbered />);
+    const allMail = screen.getByRole("link", { name: "All mail" });
+    expect(allMail).toHaveTextContent(/^01All mail$/);
+    const current = screen.getByRole("link", { name: "Needs Reply" });
+    expect(current).toHaveTextContent(/^04Needs Reply$/);
+    expect(current).toHaveClass("bg-primary", "text-primary-foreground");
+    expect(allMail).not.toHaveClass("bg-primary");
+    // No icons any more.
+    expect(allMail.querySelector("svg")).toBeNull();
+  });
+
+  it("leaves an un-numbered list un-numbered", () => {
+    render(<NavLinks items={buildNavItems()} label="Mailbox views" />);
+    expect(screen.getByRole("link", { name: "All mail" })).toHaveTextContent(/^All mail$/);
+  });
 });
 
 describe("NavLinksView counts", () => {
@@ -41,6 +58,12 @@ describe("NavLinksView counts", () => {
     expect(screen.getByRole("link", { name: "Needs Reply, 2 threads" })).toHaveTextContent("2");
     expect(screen.getByRole("link", { name: "All mail, 12 threads" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Important, 1 thread" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Urgent" })).not.toHaveTextContent(/\d/);
+    const urgent = screen.getByRole("link", { name: "Urgent" });
+    expect(urgent).not.toHaveTextContent(/\d/);
+    // The dotted leader only runs to a count.
+    expect(urgent.querySelector("[data-slot=leader]")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Other, 150 threads" }).querySelector("[data-slot=leader]"),
+    ).not.toBeNull();
   });
 });

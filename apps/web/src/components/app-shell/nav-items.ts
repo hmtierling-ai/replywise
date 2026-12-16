@@ -1,27 +1,24 @@
 import { CATEGORY_META, INBOX_CATEGORIES, type InboxCategory } from "@replywise/core";
 import type { ThreadViewCounts } from "@replywise/db";
 
-export type NavIcon = "inbox" | "settings" | "sent" | "other" | InboxCategory;
 export type NavCountKey = "inbox" | "other" | InboxCategory;
 
 export interface NavItem {
   href: string;
   label: string;
-  icon: NavIcon;
   countKey?: NavCountKey;
 }
 
 export function buildNavItems(): NavItem[] {
   return [
-    { href: "/inbox", label: "All mail", icon: "inbox", countKey: "inbox" },
+    { href: "/inbox", label: "All mail", countKey: "inbox" },
     ...INBOX_CATEGORIES.map((category) => ({
       href: `/inbox/${CATEGORY_META[category].slug}`,
       label: CATEGORY_META[category].label,
-      icon: category,
       countKey: category,
     })),
-    { href: "/other", label: "Other", icon: "other", countKey: "other" },
-    { href: "/sent", label: "Sent", icon: "sent" },
+    { href: "/other", label: "Other", countKey: "other" },
+    { href: "/sent", label: "Sent" },
   ];
 }
 
@@ -38,7 +35,6 @@ export function navCount(
 export const SETTINGS_NAV_ITEM: NavItem = {
   href: "/settings",
   label: "Settings",
-  icon: "settings",
 };
 
 export function isActive(pathname: string, href: string): boolean {

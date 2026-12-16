@@ -1,39 +1,17 @@
 "use client";
 
 import type { ThreadViewCounts } from "@replywise/db";
-import {
-  BellOff,
-  Flame,
-  Inbox,
-  Info,
-  Layers,
-  type LucideIcon,
-  Reply,
-  Send,
-  Settings,
-  Star,
-} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { use } from "react";
 import { cn } from "@/lib/utils";
-import { isActive, type NavIcon, type NavItem, navCount } from "./nav-items";
-
-const ICONS: Record<NavIcon, LucideIcon> = {
-  inbox: Inbox,
-  settings: Settings,
-  sent: Send,
-  other: Layers,
-  urgent: Flame,
-  important: Star,
-  needs_reply: Reply,
-  informational: Info,
-  low_priority: BellOff,
-};
+import { isActive, type NavItem, navCount } from "./nav-items";
 
 interface NavLinksProps {
   items: NavItem[];
   label: string;
+  /** Index style: 01, 02… before each label (decorative, not part of the link name). */
+  numbered?: boolean;
   onNavigate?: () => void;
 }
 
@@ -41,16 +19,17 @@ interface NavLinksProps {
 export function NavLinksView({
   items,
   label,
+  numbered = false,
   onNavigate,
   pathname,
   counts,
 }: NavLinksProps & { pathname: string | null; counts?: ThreadViewCounts | null }) {
   return (
-    <nav aria-label={label} className="flex flex-col gap-0.5">
-      {items.map((item) => {
-        const Icon = ICONS[item.icon];
+    <nav aria-label={label} className="flex flex-col gap-px">
+      {items.map((item, index) => {
         const active = pathname !== null && isActive(pathname, item.href);
         const count = navCount(counts, item.countKey);
+        const quiet = active ? "text-primary-foreground/70" : "text-muted-foreground";
         return (
           <Link
             key={item.href}
@@ -58,17 +37,28 @@ export function NavLinksView({
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-body text-muted-foreground transition-colors",
-              "hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              active &&
-                "relative bg-hover text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-accent",
+              "flex items-baseline gap-2.5 rounded-sm px-2.5 py-1.5 text-body",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
+              active ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-hover",
             )}
           >
-            <Icon className="size-4 shrink-0" aria-hidden />
-            {item.label}
+            {numbered ? (
+              <span aria-hidden className={cn("w-5 shrink-0 text-label tabular-nums", quiet)}>
+                {String(index + 1).padStart(2, "0")}
+              </span>
+            ) : null}
+            <span className="truncate">{item.label}</span>
             {count ? (
               <>
-                <span aria-hidden className="ml-auto text-label tabular-nums text-muted-foreground">
+                <span
+                  aria-hidden
+                  data-slot="leader"
+                  className={cn(
+                    "min-w-3 flex-1 border-b border-dotted",
+                    active ? "border-primary-foreground/40" : "border-muted-foreground/50",
+                  )}
+                />
+                <span aria-hidden className={cn("shrink-0 text-label tabular-nums", quiet)}>
                   {count > 99 ? "99+" : count}
                 </span>
                 <span className="sr-only">{`, ${count} ${count === 1 ? "thread" : "threads"}`}</span>

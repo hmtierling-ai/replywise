@@ -1,5 +1,6 @@
 import type { ThreadViewCounts } from "@replywise/db";
 import type { ReactNode } from "react";
+import { BrandMark } from "@/components/brand-mark";
 import { MobileNav } from "./mobile-nav";
 import { SidebarContent } from "./sidebar-content";
 
@@ -21,7 +22,7 @@ export function AppShell({
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-12 items-center gap-2 border-b border-border px-3 md:hidden">
           <MobileNav accountSlot={accountSlot} {...countsProp} />
-          <span className="text-heading">Replywise</span>
+          <BrandMark />
         </header>
         <main className="flex-1">{children}</main>
       </div>
